@@ -638,9 +638,6 @@ export function ExamView({
             className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6"
           >
             <div className="space-y-1 border-b border-slate-100 dark:border-slate-800 pb-4">
-              <p className="text-xs font-medium text-sky-700 dark:text-sky-400">
-                Bloque: {BLOCK_SINGULAR[sp.bloque]}
-              </p>
               <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                 Respuesta oficial · Muestra #{currentIdx + 1}
               </h3>

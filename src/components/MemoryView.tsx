@@ -24,6 +24,7 @@ import {
   isSpecimenDueOrFailed,
   isSpecimenFailed,
   LEITNER_BOX_LABELS,
+  LEITNER_MAX_BOX_BY_MODE,
 } from '../services/leitnerService';
 import {
   ALL_BLOCKS,
@@ -35,6 +36,7 @@ import {
   GEO_BLOCKS,
   getAvailableNoteSources,
   isBioBlock,
+  LeitnerBox,
   LeitnerRecord,
   matchesNoteFilter,
   NoteFilterValue,
@@ -52,7 +54,7 @@ interface MemoryViewProps {
   leitner: Record<string, LeitnerRecord>;
   discardedPhotos: Set<string>;
   onDiscardPhoto: (url: string) => void;
-  onGrade: (specimenId: string, grade: StudyGrade) => void;
+  onGrade: (specimenId: string, grade: StudyGrade, maxBox?: LeitnerBox) => void;
   initialOnlyFailed?: boolean;
   onConsumeInitialFilter?: () => void;
 }
@@ -312,10 +314,12 @@ export function MemoryView({
     [currentSpecimen, revealed, writeScope, writeAnswer]
   );
 
+  const modeMaxBox = LEITNER_MAX_BOX_BY_MODE[studyMode];
+
   const handleRate = useCallback(
     (grade: StudyGrade) => {
       if (!currentSpecimen) return;
-      onGrade(currentSpecimen.id, grade);
+      onGrade(currentSpecimen.id, grade, modeMaxBox);
       setSessionStats((prev) => ({
         ...prev,
         [grade]: prev[grade] + 1,
@@ -324,7 +328,7 @@ export function MemoryView({
       setIndex(nextIndex);
       resetCardState(queue[nextIndex]?.id ?? '');
     },
-    [currentSpecimen, onGrade, index, queue, resetCardState]
+    [currentSpecimen, onGrade, modeMaxBox, index, queue, resetCardState]
   );
 
   // Adaptive keyboard shortcuts across all 3 modes
@@ -698,7 +702,6 @@ export function MemoryView({
                 Tarjeta {index + 1} de {queue.length}
               </span>
               <span>
-                {BLOCK_SINGULAR[currentSpecimen.bloque]} ·{' '}
                 {currentRecord ? `Caja ${currentRecord.box}` : 'Nueva'}
               </span>
             </div>
@@ -721,18 +724,10 @@ export function MemoryView({
                   <div className="flex-1 flex flex-col justify-between gap-8">
                     <div className="space-y-3">
                       <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        Flashcard · {BLOCK_SINGULAR[currentSpecimen.bloque]}
+                        Flashcard
                       </p>
                       <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-                        {isBioBlock(currentSpecimen.bloque)
-                          ? '¿Cuál es su nombre científico oficial?'
-                          : currentSpecimen.bloque === 'anatomia'
-                            ? '¿Qué pieza anatómica o estructura muestra la imagen?'
-                            : currentSpecimen.bloque === 'mineral'
-                              ? 'Indica su nombre, clase y subclase (si es silicato)'
-                              : currentSpecimen.bloque === 'fosil'
-                                ? 'Indica su nombre o taxón, grupo y era geológica'
-                                : 'Indica su nombre, tipo y subtipo petrológico'}
+                        ¿Qué ejemplar o muestra aparece en la imagen?
                       </h2>
                       <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                         Observa los caracteres diagnósticos en la fotografía. Puedes ampliar con Zoom o
@@ -762,7 +757,7 @@ export function MemoryView({
                     <div className="space-y-4">
                       <div className="space-y-1">
                         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                          Test (4 opciones) · {BLOCK_SINGULAR[currentSpecimen.bloque]}
+                          Test (4 opciones)
                         </p>
                         <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                           Selecciona el nombre oficial del ejemplar
@@ -811,11 +806,11 @@ export function MemoryView({
                     <div className="space-y-4">
                       <div className="space-y-1">
                         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                          Escribir · {BLOCK_SINGULAR[currentSpecimen.bloque]}
+                          Escribir
                           {isBioBlock(currentSpecimen.bloque)
                             ? ' · Nombre científico oficial'
                             : currentSpecimen.bloque === 'anatomia'
-                              ? ' · Pieza anatómica'
+                              ? ' · Respuesta oficial'
                               : writeScope === 'full'
                                 ? ' · Formulario completo'
                                 : ' · Solo nombre'}
@@ -824,9 +819,9 @@ export function MemoryView({
                           {isBioBlock(currentSpecimen.bloque)
                             ? 'Escribe el nombre científico exacto'
                             : currentSpecimen.bloque === 'anatomia'
-                              ? 'Identifica la pieza o estructura anatómica'
+                              ? 'Escribe el nombre oficial de la muestra'
                               : writeScope === 'nameOnly'
-                                ? `Escribe el nombre oficial (${BLOCK_SINGULAR[currentSpecimen.bloque].toLowerCase()})`
+                                ? 'Escribe el nombre oficial del ejemplar'
                                 : 'Completa la ficha oficial de visu'}
                         </h2>
                       </div>
@@ -1351,10 +1346,27 @@ export function MemoryView({
                       <CheckCircle2 className="h-4 w-4" />
                       <span className="text-xs font-semibold">Fácil (3)</span>
                       <span className="text-[10px] opacity-85">
-                        {suggestedGrade === 'easy' ? 'Sugerido · Sube caja' : 'Sube caja'}
+                        {(() => {
+                          const curBox = currentRecord?.box ?? 1;
+                          const atCap = curBox >= modeMaxBox;
+                          const targetLabel = atCap
+                            ? `Mantiene Caja ${curBox}`
+                            : `Caja ${Math.min(modeMaxBox, curBox + 1)}`;
+                          return suggestedGrade === 'easy'
+                            ? `Sugerido · ${targetLabel}`
+                            : targetLabel;
+                        })()}
                       </span>
                     </button>
                   </div>
+
+                  {(currentRecord?.box ?? 1) >= modeMaxBox && modeMaxBox < 5 && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {studyMode === 'quiz'
+                        ? 'Tope del modo Test: Caja 2. Para subir más, repásalo en Flashcard (hasta Caja 3) o en Escribir / Simulacro (hasta Caja 5).'
+                        : 'Tope de Flashcard: Caja 3. Para consolidarlo en Caja 4 y 5, escríbelo de memoria en Escribir o Simulacro.'}
+                    </p>
+                  )}
                 </div>
               </div>
             )}

@@ -20,6 +20,13 @@ export const LEITNER_BOX_LABELS: Record<LeitnerBox, string> = {
   5: 'Caja 5 · Consolidado (14 d)',
 };
 
+export const LEITNER_MAX_BOX_BY_MODE = {
+  quiz: 2 as LeitnerBox,
+  flashcard: 3 as LeitnerBox,
+  write: 5 as LeitnerBox,
+  exam: 5 as LeitnerBox,
+} as const;
+
 export function createDefaultLeitnerRecord(specimenId: string): LeitnerRecord {
   return {
     specimenId,
@@ -36,7 +43,8 @@ export function applyLeitnerGrade(
   existing: LeitnerRecord | undefined,
   specimenId: string,
   grade: StudyGrade,
-  now = Date.now()
+  now = Date.now(),
+  maxBox: LeitnerBox = 5
 ): LeitnerRecord {
   const prev = existing ?? createDefaultLeitnerRecord(specimenId);
   let nextBox: LeitnerBox = prev.box;
@@ -54,7 +62,7 @@ export function applyLeitnerGrade(
     correctDelta = 0;
     failDelta = 1;
   } else {
-    nextBox = (Math.min(5, prev.box + 1) as LeitnerBox);
+    nextBox = prev.box >= maxBox ? prev.box : (Math.min(maxBox, prev.box + 1) as LeitnerBox);
     intervalMs = LEITNER_INTERVALS_MS[nextBox];
     correctDelta = 1;
   }

@@ -28,6 +28,7 @@ import { applyLeitnerGrade } from '../services/leitnerService';
 import {
   ExamQuestionResult,
   ExamSessionSummary,
+  LeitnerBox,
   LeitnerRecord,
   PersistedState,
   Specimen,
@@ -282,9 +283,15 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
   }, [activeUid, handleCloudWriteError]);
 
   const recordStudyGrade = useCallback(
-    (specimenId: string, grade: StudyGrade) => {
+    (specimenId: string, grade: StudyGrade, maxBox: LeitnerBox = 5) => {
       const safeId = sanitizeFirestoreId(specimenId, 'sp');
-      const updated = applyLeitnerGrade(stateRef.current.leitner[safeId], safeId, grade);
+      const updated = applyLeitnerGrade(
+        stateRef.current.leitner[safeId],
+        safeId,
+        grade,
+        Date.now(),
+        maxBox
+      );
       setState((prev) => ({
         ...prev,
         leitner: {
