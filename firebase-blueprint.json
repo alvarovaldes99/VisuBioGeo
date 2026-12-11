@@ -1,0 +1,331 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Preferencias personales y descartes de fotografías del opositor, aislados por UID sin almacenar PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario de la cuenta.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "description": "Preferencia de tema visual.",
+          "enum": ["light", "dark"],
+          "maxLength": 10
+        },
+        "catalogReplaced": {
+          "type": "boolean",
+          "description": "Indica si el usuario reemplazó el catálogo oficial por un CSV propio."
+        },
+        "removedBaseIds": {
+          "type": "array",
+          "description": "Lista acotada (máximo 500) de IDs del catálogo base ocultados por el usuario."
+        },
+        "discardedPhotos": {
+          "type": "array",
+          "description": "Lista acotada (máximo 500) de URLs de fotografías descartadas por el usuario."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de última actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "theme",
+        "catalogReplaced",
+        "removedBaseIds",
+        "discardedPhotos",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeitnerEntry": {
+      "title": "LeitnerEntry",
+      "description": "Estado de repetición espaciada Leitner de un ejemplar concreto para un usuario.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "specimenId": {
+          "type": "string",
+          "description": "Identificador del ejemplar.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "box": {
+          "type": "number",
+          "description": "Caja Leitner actual (entero entre 1 y 5)."
+        },
+        "nextReviewAt": {
+          "type": "number",
+          "description": "Timestamp en ms del próximo repaso programado."
+        },
+        "attempts": {
+          "type": "number",
+          "description": "Total de intentos registrados."
+        },
+        "correctCount": {
+          "type": "number",
+          "description": "Total de aciertos acumulados."
+        },
+        "failCount": {
+          "type": "number",
+          "description": "Total de fallos acumulados."
+        },
+        "lastReviewedAt": {
+          "type": "number",
+          "description": "Timestamp en ms de la última revisión."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de actualización del servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "specimenId",
+        "box",
+        "nextReviewAt",
+        "attempts",
+        "correctCount",
+        "failCount",
+        "lastReviewedAt",
+        "updatedAt"
+      ]
+    },
+    "ExamSummary": {
+      "title": "ExamSummary",
+      "description": "Registro inmutable de un simulacro de examen completado por el usuario.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Identificador único del simulacro.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "number",
+          "description": "Fecha del simulacro en ms."
+        },
+        "totalQuestions": {
+          "type": "number",
+          "description": "Número total de preguntas del simulacro."
+        },
+        "correctCount": {
+          "type": "number",
+          "description": "Número de aciertos."
+        },
+        "scoreOver10": {
+          "type": "number",
+          "description": "Nota sobre 10."
+        },
+        "scoreOver2": {
+          "type": "number",
+          "description": "Nota ponderada sobre 2 puntos."
+        },
+        "blocks": {
+          "type": "array",
+          "description": "Bloques incluidos en el simulacro (máximo 9)."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Duración total en segundos."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "date",
+        "totalQuestions",
+        "correctCount",
+        "scoreOver10",
+        "scoreOver2",
+        "blocks",
+        "durationSeconds",
+        "createdAt"
+      ]
+    },
+    "CustomSpecimen": {
+      "title": "CustomSpecimen",
+      "description": "Ficha personalizada creada manualmente o importada desde CSV por el usuario.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Identificador único de la ficha personalizada.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bloque": {
+          "type": "string",
+          "description": "Bloque oficial al que pertenece la ficha.",
+          "enum": [
+            "animal",
+            "vegetal",
+            "hongo",
+            "liquen",
+            "alga",
+            "mineral",
+            "roca",
+            "fosil",
+            "anatomia"
+          ],
+          "maxLength": 20
+        },
+        "nombreComun": {
+          "type": "string",
+          "description": "Nombre común informativo.",
+          "maxLength": 160
+        },
+        "subcategoria": {
+          "type": "string",
+          "description": "Subcategoría taxonómica o geológica.",
+          "maxLength": 120
+        },
+        "rasgosClave": {
+          "type": "array",
+          "description": "Lista acotada (máximo 15) de rasgos diagnósticos clave de visu."
+        },
+        "nombreCientifico": {
+          "type": "string",
+          "description": "Nombre científico binomial (o Género sp.) para bloques de Biología.",
+          "maxLength": 120
+        },
+        "nombre": {
+          "type": "string",
+          "description": "Nombre oficial para minerales, rocas, fósiles o anatomía.",
+          "maxLength": 160
+        },
+        "clase": {
+          "type": "string",
+          "description": "Clase mineralógica.",
+          "maxLength": 100
+        },
+        "subclase": {
+          "type": "string",
+          "description": "Subclase mineralógica.",
+          "maxLength": 100
+        },
+        "tipo": {
+          "type": "string",
+          "description": "Tipo petrológico de roca.",
+          "enum": ["Magmática", "Sedimentaria", "Metamórfica"],
+          "maxLength": 40
+        },
+        "subtipo": {
+          "type": "string",
+          "description": "Subtipo petrológico de roca.",
+          "maxLength": 100
+        },
+        "grupo": {
+          "type": "string",
+          "description": "Grupo taxonómico del fósil.",
+          "maxLength": 100
+        },
+        "gruposAceptados": {
+          "type": "array",
+          "description": "Lista acotada (máximo 10) de grupos aceptados para el fósil."
+        },
+        "eraGeologica": {
+          "type": "string",
+          "description": "Era geológica del fósil.",
+          "enum": ["Precámbrico", "Paleozoico", "Mesozoico", "Cenozoico"],
+          "maxLength": 40
+        },
+        "wikimediaCategory": {
+          "type": "string",
+          "description": "Categoría de Wikimedia Commons para bloques no biológicos.",
+          "maxLength": 160
+        },
+        "sinonimos": {
+          "type": "array",
+          "description": "Lista acotada (máximo 10) de sinónimos oficiales para Geología."
+        },
+        "apuntesIds": {
+          "type": "array",
+          "description": "Colecciones de apuntes asociadas (máximo 20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de creación del servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de actualización del servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "bloque",
+        "nombreComun",
+        "subcategoria",
+        "rasgosClave",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserSettings"
+      },
+      "description": "Documento raíz privado de preferencias y listas acotadas de descartes por usuario."
+    },
+    "/users/{userId}/leitner/{specimenId}": {
+      "schema": {
+        "$ref": "#/entities/LeitnerEntry"
+      },
+      "description": "Subcolección de estado Leitner individual por ejemplar para minimizar escrituras y evitar conflictos."
+    },
+    "/users/{userId}/exams/{examId}": {
+      "schema": {
+        "$ref": "#/entities/ExamSummary"
+      },
+      "description": "Subcolección de resúmenes inmutables de simulacros completados por el usuario."
+    },
+    "/users/{userId}/customSpecimens/{specimenId}": {
+      "schema": {
+        "$ref": "#/entities/CustomSpecimen"
+      },
+      "description": "Subcolección de fichas personalizadas creadas o importadas por el usuario."
+    }
+  }
+}

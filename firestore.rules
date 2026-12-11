@@ -1,0 +1,439 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Reusable Hardened Global Helpers
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringListBounded(listVal, maxItems, maxItemLen) {
+      return listVal is list
+        && listVal.size() <= maxItems
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    function isOptionalBoundedString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidBlock(b) {
+      return b is string
+        && b.size() <= 20
+        && b in [
+          'animal',
+          'vegetal',
+          'hongo',
+          'liquen',
+          'alga',
+          'mineral',
+          'roca',
+          'fosil',
+          'anatomia'
+        ];
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap — called on both create & update)
+    // =========================================================================
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'theme',
+          'catalogReplaced',
+          'removedBaseIds',
+          'discardedPhotos',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'theme',
+          'catalogReplaced',
+          'removedBaseIds',
+          'discardedPhotos',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.theme is string
+        && data.theme.size() <= 10
+        && data.theme in ['light', 'dark']
+        && data.catalogReplaced is bool
+        && isStringListBounded(data.removedBaseIds, 500, 128)
+        && isStringListBounded(data.discardedPhotos, 500, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeitnerEntry(data, userId, specimenId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'specimenId',
+          'box',
+          'nextReviewAt',
+          'attempts',
+          'correctCount',
+          'failCount',
+          'lastReviewedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'specimenId',
+          'box',
+          'nextReviewAt',
+          'attempts',
+          'correctCount',
+          'failCount',
+          'lastReviewedAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.specimenId)
+        && data.specimenId == specimenId
+        && data.box is int
+        && data.box >= 1
+        && data.box <= 5
+        && data.nextReviewAt is number
+        && data.nextReviewAt >= 0
+        && data.attempts is int
+        && data.attempts >= 0
+        && data.attempts <= 2000000
+        && data.correctCount is int
+        && data.correctCount >= 0
+        && data.correctCount <= 1000000
+        && data.failCount is int
+        && data.failCount >= 0
+        && data.failCount <= 1000000
+        && data.lastReviewedAt is number
+        && data.lastReviewedAt >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExamSummary(data, userId, examId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'date',
+          'totalQuestions',
+          'correctCount',
+          'scoreOver10',
+          'scoreOver2',
+          'blocks',
+          'durationSeconds',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'date',
+          'totalQuestions',
+          'correctCount',
+          'scoreOver10',
+          'scoreOver2',
+          'blocks',
+          'durationSeconds',
+          'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && data.id == examId
+        && data.date is number
+        && data.date >= 0
+        && data.totalQuestions is int
+        && data.totalQuestions >= 1
+        && data.totalQuestions <= 200
+        && data.correctCount is int
+        && data.correctCount >= 0
+        && data.correctCount <= data.totalQuestions
+        && data.scoreOver10 is number
+        && data.scoreOver10 >= 0
+        && data.scoreOver10 <= 10
+        && data.scoreOver2 is number
+        && data.scoreOver2 >= 0
+        && data.scoreOver2 <= 2
+        && data.blocks is list
+        && data.blocks.size() <= 9
+        && data.blocks.hasOnly([
+          'animal',
+          'vegetal',
+          'hongo',
+          'liquen',
+          'alga',
+          'mineral',
+          'roca',
+          'fosil',
+          'anatomia'
+        ])
+        && data.durationSeconds is int
+        && data.durationSeconds >= 0
+        && data.durationSeconds <= 86400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomSpecimen(data, userId, specimenId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'bloque',
+          'nombreComun',
+          'subcategoria',
+          'rasgosClave',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'bloque',
+          'nombreComun',
+          'subcategoria',
+          'rasgosClave',
+          'nombreCientifico',
+          'nombre',
+          'clase',
+          'subclase',
+          'tipo',
+          'subtipo',
+          'grupo',
+          'gruposAceptados',
+          'eraGeologica',
+          'wikimediaCategory',
+          'sinonimos',
+          'apuntesIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && data.id == specimenId
+        && isValidBlock(data.bloque)
+        && data.nombreComun is string
+        && data.nombreComun.size() <= 160
+        && data.subcategoria is string
+        && data.subcategoria.size() <= 120
+        && isStringListBounded(data.rasgosClave, 15, 300)
+        && isOptionalBoundedString(data, 'nombreCientifico', 120)
+        && isOptionalBoundedString(data, 'nombre', 160)
+        && isOptionalBoundedString(data, 'clase', 100)
+        && isOptionalBoundedString(data, 'subclase', 100)
+        && (!('tipo' in data) || (data.tipo is string && data.tipo.size() <= 40 && data.tipo in ['Magmática', 'Sedimentaria', 'Metamórfica']))
+        && isOptionalBoundedString(data, 'subtipo', 100)
+        && isOptionalBoundedString(data, 'grupo', 100)
+        && (!('gruposAceptados' in data) || isStringListBounded(data.gruposAceptados, 10, 100))
+        && (!('eraGeologica' in data) || (data.eraGeologica is string && data.eraGeologica.size() <= 40 && data.eraGeologica in ['Precámbrico', 'Paleozoico', 'Mesozoico', 'Cenozoico']))
+        && isOptionalBoundedString(data, 'wikimediaCategory', 160)
+        && (!('sinonimos' in data) || isStringListBounded(data.sinonimos, 10, 120))
+        && (!('apuntesIds' in data) || isStringListBounded(data.apuntesIds, 20, 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserSettings(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Theme
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt'])
+          ||
+          // Action: Update Discarded Photos
+          incoming().diff(existing()).affectedKeys().hasOnly(['discardedPhotos', 'updatedAt'])
+          ||
+          // Action: Update Catalog Flags / Removed Base IDs
+          incoming().diff(existing()).affectedKeys().hasOnly(['catalogReplaced', 'removedBaseIds', 'updatedAt'])
+          ||
+          // Action: Full Settings Sync / Backup Restore
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme',
+            'catalogReplaced',
+            'removedBaseIds',
+            'discardedPhotos',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // -----------------------------------------------------------------------
+      // Subcollection: Leitner Progress per Specimen
+      // -----------------------------------------------------------------------
+      match /leitner/{specimenId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(specimenId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+
+        allow list: if isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(specimenId)
+          && isValidLeitnerEntry(incoming(), userId, specimenId)
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(specimenId)
+          && isValidLeitnerEntry(incoming(), userId, specimenId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().specimenId == existing().specimenId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'box',
+            'nextReviewAt',
+            'attempts',
+            'correctCount',
+            'failCount',
+            'lastReviewedAt',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(specimenId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection: Exam History (Immutable Records)
+      // -----------------------------------------------------------------------
+      match /exams/{examId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(examId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+
+        allow list: if isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(examId)
+          && isValidExamSummary(incoming(), userId, examId)
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        // Terminal State Locking: completed exams cannot be tampered with
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(examId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection: Custom / CSV-Imported Specimens
+      // -----------------------------------------------------------------------
+      match /customSpecimens/{specimenId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(specimenId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+
+        allow list: if isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(specimenId)
+          && isValidCustomSpecimen(incoming(), userId, specimenId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(specimenId)
+          && isValidCustomSpecimen(incoming(), userId, specimenId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'bloque',
+            'nombreComun',
+            'subcategoria',
+            'rasgosClave',
+            'nombreCientifico',
+            'nombre',
+            'clase',
+            'subclase',
+            'tipo',
+            'subtipo',
+            'grupo',
+            'gruposAceptados',
+            'eraGeologica',
+            'wikimediaCategory',
+            'sinonimos',
+            'apuntesIds',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(specimenId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

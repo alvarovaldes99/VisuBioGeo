@@ -1,0 +1,6 @@
+{
+  "name": "VisuBioGeo CV",
+  "description": "Entrenador de visu para las oposiciones de Secundaria de Biología y Geología (especialidad 208, Comunitat Valenciana, Orden 1/2025) con fotos reales de iNaturalist y Wikimedia Commons, repetición espaciada Leitner y simulacro oficial.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
