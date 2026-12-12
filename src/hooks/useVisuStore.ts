@@ -362,45 +362,25 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
       const nextLeitner: Record<string, LeitnerRecord> = { ...prevLeitner };
       const updatedEntries: LeitnerRecord[] = [];
       const now = Date.now();
-      let newCountDelta = 0;
 
       for (const res of results) {
         const safeId = sanitizeFirestoreId(res.specimen.id, 'sp');
-        if (isSpecimenNew(nextLeitner[safeId])) {
-          newCountDelta += 1;
-        }
         const grade: StudyGrade = res.isCorrect ? 'easy' : 'fail';
         const updated = applyLeitnerGrade(nextLeitner[safeId], safeId, grade, now);
         nextLeitner[safeId] = updated;
         updatedEntries.push(updated);
       }
 
-      let nextPlan = stateRef.current.studyPlan;
-      if (newCountDelta > 0) {
-        const todayKey = getLocalDateKey(now);
-        const currentTodayCount =
-          nextPlan.dailyNewDate === todayKey ? nextPlan.dailyNewCount : 0;
-        nextPlan = {
-          ...nextPlan,
-          dailyNewDate: todayKey,
-          dailyNewCount: Math.min(500, currentTodayCount + newCountDelta),
-        };
-      }
-
       setState((prev) => ({
         ...prev,
         leitner: nextLeitner,
         examHistory: [safeSummary, ...prev.examHistory].slice(0, 50),
-        studyPlan: newCountDelta > 0 ? nextPlan : prev.studyPlan,
       }));
 
       if (activeUid && cloudReadyRef.current) {
         void cloudSaveExamAndLeitner(activeUid, safeSummary, updatedEntries).catch(
           handleCloudWriteError
         );
-        if (newCountDelta > 0) {
-          void cloudUpdateStudyPlan(activeUid, nextPlan).catch(handleCloudWriteError);
-        }
       }
     },
     [activeUid, handleCloudWriteError]

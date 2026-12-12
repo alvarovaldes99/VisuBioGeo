@@ -200,13 +200,14 @@ export interface StudyPlanSnapshot {
   daysSinceLastExam: number | null;
 }
 
+/**
+ * Pick the first subcategory alphabetically within the block that still has unseen
+ * specimens so stray cards seen in Simulacro or free Memoria never disrupt the
+ * clean A–Z progression through each block (while still finishing each subcategory
+ * completely and resurfacing newly added specimens in earlier subcategories).
+ */
 function pickFocusUnitForBlock(blkUnits: LiveStudyUnit[]): LiveStudyUnit | null {
-  return (
-    blkUnits.find((u) => u.hasNewAdditions && u.unseenCount > 0) ??
-    blkUnits.find((u) => u.status === 'in_progress' && u.unseenCount > 0) ??
-    blkUnits.find((u) => u.unseenCount > 0) ??
-    null
-  );
+  return blkUnits.find((u) => u.unseenCount > 0) ?? null;
 }
 
 /**
