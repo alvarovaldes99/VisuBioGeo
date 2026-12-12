@@ -9,7 +9,7 @@ import { StudyGuideModal } from './components/StudyGuideModal';
 import { TodayView } from './components/TodayView';
 import { useAuth } from './hooks/useAuth';
 import { useVisuStore } from './hooks/useVisuStore';
-import { CURRENT_GUIDE_VERSION } from './services/studyPlanService';
+import { CURRENT_GUIDE_VERSION, getLocalGuideSeenVersion } from './services/studyPlanService';
 import {
   ActiveTab,
   ALL_BLOCKS,
@@ -88,17 +88,38 @@ export default function App() {
     onNotice: (msg) => showToast(msg),
   });
 
-  // Show the 3-step visual onboarding guide once on first use of this version
+  // Show the visual onboarding guide only once for genuinely new users after sync finishes
   useEffect(() => {
     if (autoGuideCheckedRef.current) return;
     if (!authState.authReady) return;
-    if (authState.user && store.syncState === 'syncing') return;
+    // Wait until signed-in cloud state has actually loaded (avoids race when syncState is still 'local')
+    if (authState.user && store.syncState !== 'synced') return;
 
     autoGuideCheckedRef.current = true;
-    if (store.state.studyPlan.guideSeenVersion < CURRENT_GUIDE_VERSION) {
-      setGuideOpen(true);
+    const hasExistingActivity =
+      Object.keys(store.state.leitner).length > 0 || store.state.examHistory.length > 0;
+    const alreadySeen =
+      store.state.studyPlan.guideSeenVersion >= CURRENT_GUIDE_VERSION ||
+      getLocalGuideSeenVersion() >= CURRENT_GUIDE_VERSION ||
+      hasExistingActivity;
+
+    if (alreadySeen) {
+      if (store.state.studyPlan.guideSeenVersion < CURRENT_GUIDE_VERSION) {
+        store.markGuideSeen();
+      }
+      return;
     }
-  }, [authState.authReady, authState.user, store.syncState, store.state.studyPlan.guideSeenVersion]);
+
+    setGuideOpen(true);
+  }, [
+    authState.authReady,
+    authState.user,
+    store.syncState,
+    store.state.studyPlan.guideSeenVersion,
+    store.state.leitner,
+    store.state.examHistory.length,
+    store.markGuideSeen,
+  ]);
 
   const handleCloseGuide = useCallback(() => {
     setGuideOpen(false);

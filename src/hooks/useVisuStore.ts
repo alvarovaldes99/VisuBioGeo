@@ -30,7 +30,9 @@ import {
   createDefaultStudyPlanPrefs,
   CURRENT_GUIDE_VERSION,
   getLocalDateKey,
+  getLocalGuideSeenVersion,
   normalizeStudyPlanPrefs,
+  saveLocalGuideSeenVersion,
 } from '../services/studyPlanService';
 import {
   ExamQuestionResult,
@@ -167,7 +169,18 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
     setSyncState('syncing');
     setSyncError(null);
 
-    const guestSnapshot = loadGuestState();
+    const rawGuestSnapshot = loadGuestState();
+    const localGuideSeen = getLocalGuideSeenVersion();
+    const guestSnapshot: PersistedState =
+      localGuideSeen > rawGuestSnapshot.studyPlan.guideSeenVersion
+        ? {
+            ...rawGuestSnapshot,
+            studyPlan: {
+              ...rawGuestSnapshot.studyPlan,
+              guideSeenVersion: localGuideSeen,
+            },
+          }
+        : rawGuestSnapshot;
     const hadGuest = hasGuestProgress(guestSnapshot);
 
     void (async () => {
@@ -177,6 +190,10 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
           guestSnapshot
         );
         if (cancelled) return;
+
+        if (mergedState.studyPlan.guideSeenVersion >= CURRENT_GUIDE_VERSION) {
+          saveLocalGuideSeenVersion(mergedState.studyPlan.guideSeenVersion);
+        }
 
         // Clear guest localStorage once safely merged into this Google account
         clearGuestStorage();
@@ -191,6 +208,9 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
         unsubscribe = subscribeToUserCloudState(activeUid, {
           onSettings: (settings) => {
             if (cancelled) return;
+            if (settings.studyPlan.guideSeenVersion >= CURRENT_GUIDE_VERSION) {
+              saveLocalGuideSeenVersion(settings.studyPlan.guideSeenVersion);
+            }
             setState((prev) => ({
               ...prev,
               theme: settings.theme,
@@ -308,6 +328,7 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
   );
 
   const markGuideSeen = useCallback(() => {
+    saveLocalGuideSeenVersion(CURRENT_GUIDE_VERSION);
     const current = stateRef.current.studyPlan;
     if (current.guideSeenVersion >= CURRENT_GUIDE_VERSION) return;
     updateStudyPlan({ guideSeenVersion: CURRENT_GUIDE_VERSION });

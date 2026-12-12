@@ -12,6 +12,30 @@ import { getOfficialPrimaryName } from './gradingService';
 import { isSpecimenDueOrFailed, isSpecimenFailed, isSpecimenNew } from './leitnerService';
 
 export const CURRENT_GUIDE_VERSION = 1;
+const GUIDE_SEEN_STORAGE_KEY = 'visu_biogeo_guide_seen_v1';
+
+export function getLocalGuideSeenVersion(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(GUIDE_SEEN_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveLocalGuideSeenVersion(version: number): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const prev = getLocalGuideSeenVersion();
+    const next = Math.max(prev, Math.round(version));
+    window.localStorage.setItem(GUIDE_SEEN_STORAGE_KEY, String(next));
+  } catch {
+    // Ignore storage errors gracefully
+  }
+}
 
 export const DAILY_NEW_GOAL_OPTIONS: DailyNewGoal[] = [5, 10, 15, 20];
 
