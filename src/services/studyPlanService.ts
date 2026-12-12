@@ -181,6 +181,7 @@ export interface LiveBlockSummary {
 
 export interface StudyPlanSnapshot {
   scopedCatalog: Specimen[];
+  seenSpecimens: Specimen[];
   dueTodaySpecimens: Specimen[];
   failedSpecimens: Specimen[];
   unseenSpecimens: Specimen[];
@@ -230,6 +231,7 @@ export function computeStudyPlanSnapshot(
   const startOfToday = getStartOfLocalDayMs(now);
   const todayKey = getLocalDateKey(now);
 
+  const seenSpecimens: Specimen[] = [];
   const dueTodaySpecimens: Specimen[] = [];
   const failedSpecimens: Specimen[] = [];
   const unseenSpecimens: Specimen[] = [];
@@ -251,6 +253,7 @@ export function computeStudyPlanSnapshot(
       unseenSpecimens.push(sp);
     } else {
       seenTotal += 1;
+      seenSpecimens.push(sp);
       if (rec && rec.box >= 4) masteredTotal += 1;
       if (rec && rec.lastReviewedAt >= startOfToday) reviewedTodayCount += 1;
       if (isSpecimenDueOrFailed(rec, now)) dueTodaySpecimens.push(sp);
@@ -429,6 +432,7 @@ export function computeStudyPlanSnapshot(
 
   return {
     scopedCatalog,
+    seenSpecimens,
     dueTodaySpecimens,
     failedSpecimens,
     unseenSpecimens,
@@ -446,5 +450,189 @@ export function computeStudyPlanSnapshot(
     nextRotationBlock,
     unitsWithNewAdditions,
     daysSinceLastExam,
+  };
+}
+
+const TODAY_BATCH_STORAGE_KEY = 'visu_biogeo_today_batch_v1';
+
+export interface SavedTodayBatch {
+  dateKey: string;
+  bloque: SpecimenBlock;
+  subcategoria: string;
+  label: string;
+  specimenIds: string[];
+}
+
+export interface TodayPracticedBatch {
+  bloque: SpecimenBlock;
+  subcategoria: string;
+  label: string;
+  specimens: Specimen[];
+}
+
+export function loadTodayBatch(now = Date.now()): SavedTodayBatch | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(TODAY_BATCH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedTodayBatch>;
+    const todayKey = getLocalDateKey(now);
+    if (
+      parsed.dateKey !== todayKey ||
+      !parsed.bloque ||
+      !ALL_BLOCKS.includes(parsed.bloque) ||
+      typeof parsed.subcategoria !== 'string' ||
+      !Array.isArray(parsed.specimenIds)
+    ) {
+      return null;
+    }
+    const cleanIds = Array.from(
+      new Set(parsed.specimenIds.filter((id): id is string => typeof id === 'string' && id.length > 0))
+    );
+    if (cleanIds.length === 0) return null;
+    return {
+      dateKey: todayKey,
+      bloque: parsed.bloque,
+      subcategoria: parsed.subcategoria,
+      label: typeof parsed.label === 'string' && parsed.label ? parsed.label : parsed.subcategoria,
+      specimenIds: cleanIds,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveTodayBatch(
+  batch: Omit<SavedTodayBatch, 'dateKey'>,
+  now = Date.now()
+): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const todayKey = getLocalDateKey(now);
+    const existing = loadTodayBatch(now);
+    const sameUnit =
+      existing &&
+      existing.bloque === batch.bloque &&
+      existing.subcategoria === batch.subcategoria;
+    const mergedIds = sameUnit
+      ? Array.from(new Set([...existing.specimenIds, ...batch.specimenIds]))
+      : Array.from(new Set(batch.specimenIds));
+
+    const payload: SavedTodayBatch = {
+      dateKey: todayKey,
+      bloque: batch.bloque,
+      subcategoria: batch.subcategoria,
+      label: batch.label,
+      specimenIds: mergedIds,
+    };
+    window.localStorage.setItem(TODAY_BATCH_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+/**
+ * Resolves the specimens studied in today's new batch so the user can launch
+ * extra Flashcard / Write reinforcement directly from the Hoy page.
+ * Prefers the exact batch saved today in localStorage, falling back cleanly to
+ * Leitner records reviewed today (works seamlessly across devices and for batches
+ * already studied earlier today).
+ */
+export function resolveTodayPracticedBatch(
+  catalog: Specimen[],
+  leitner: Record<string, LeitnerRecord>,
+  snapshot: StudyPlanSnapshot,
+  savedBatch: SavedTodayBatch | null,
+  now = Date.now()
+): TodayPracticedBatch | null {
+  const startOfToday = getStartOfLocalDayMs(now);
+  const byId = new Map(catalog.map((sp) => [sp.id, sp]));
+
+  // 1. Exact batch saved today (include cards that have already been graded at least once)
+  if (savedBatch && savedBatch.dateKey === getLocalDateKey(now)) {
+    const practiced = savedBatch.specimenIds
+      .map((id) => byId.get(id))
+      .filter((sp): sp is Specimen => Boolean(sp && !isSpecimenNew(leitner[sp.id])));
+    if (practiced.length > 0) {
+      return {
+        bloque: savedBatch.bloque,
+        subcategoria: savedBatch.subcategoria,
+        label: savedBatch.label,
+        specimens: practiced,
+      };
+    }
+  }
+
+  // 2. Fallback from Leitner timestamps when new species were introduced today
+  if (snapshot.newIntroducedToday <= 0) return null;
+
+  const sortAlpha = (list: Specimen[]) =>
+    [...list].sort((a, b) =>
+      getOfficialPrimaryName(a).localeCompare(getOfficialPrimaryName(b), 'es', {
+        sensitivity: 'base',
+      })
+    );
+
+  // Check active unit first
+  if (snapshot.activeUnit) {
+    const unitStudiedToday = snapshot.scopedCatalog.filter((sp) => {
+      if (sp.bloque !== snapshot.activeUnit!.bloque) return false;
+      const sub = (sp.subcategoria || 'General').trim() || 'General';
+      if (sub !== snapshot.activeUnit!.subcategoria) return false;
+      const rec = leitner[sp.id];
+      return Boolean(rec && rec.attempts > 0 && rec.lastReviewedAt >= startOfToday);
+    });
+    if (unitStudiedToday.length > 0) {
+      return {
+        bloque: snapshot.activeUnit.bloque,
+        subcategoria: snapshot.activeUnit.subcategoria,
+        label: snapshot.activeUnit.subcategoria,
+        specimens: sortAlpha(unitStudiedToday),
+      };
+    }
+  }
+
+  // Otherwise pick the unit with the most recently studied card today
+  const byUnit = new Map<
+    string,
+    { bloque: SpecimenBlock; subcategoria: string; specimens: Specimen[]; latestAt: number }
+  >();
+  for (const sp of snapshot.scopedCatalog) {
+    const rec = leitner[sp.id];
+    if (!rec || rec.attempts === 0 || rec.lastReviewedAt < startOfToday) continue;
+    const sub = (sp.subcategoria || 'General').trim() || 'General';
+    const key = makeUnitKey(sp.bloque, sub);
+    const bucket = byUnit.get(key);
+    if (bucket) {
+      bucket.specimens.push(sp);
+      if (rec.lastReviewedAt > bucket.latestAt) bucket.latestAt = rec.lastReviewedAt;
+    } else {
+      byUnit.set(key, {
+        bloque: sp.bloque,
+        subcategoria: sub,
+        specimens: [sp],
+        latestAt: rec.lastReviewedAt,
+      });
+    }
+  }
+
+  let best: { bloque: SpecimenBlock; subcategoria: string; specimens: Specimen[]; latestAt: number } | null =
+    null;
+  for (const candidate of byUnit.values()) {
+    if (
+      !best ||
+      candidate.latestAt > best.latestAt ||
+      (candidate.latestAt === best.latestAt && candidate.specimens.length > best.specimens.length)
+    ) {
+      best = candidate;
+    }
+  }
+
+  if (!best) return null;
+  return {
+    bloque: best.bloque,
+    subcategoria: best.subcategoria,
+    label: best.subcategoria,
+    specimens: sortAlpha(best.specimens),
   };
 }

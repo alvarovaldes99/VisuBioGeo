@@ -76,12 +76,21 @@ export function createDefaultLeitnerRecord(specimenId: string): LeitnerRecord {
   };
 }
 
+export function isEarlyReinforcement(
+  record: LeitnerRecord | undefined,
+  now = Date.now()
+): boolean {
+  if (!record || record.attempts === 0) return false;
+  return record.box >= 2 && record.nextReviewAt > now;
+}
+
 export function applyLeitnerGrade(
   existing: LeitnerRecord | undefined,
   specimenId: string,
   grade: StudyGrade,
   now = Date.now(),
-  maxBox: LeitnerBox = 5
+  maxBox: LeitnerBox = 5,
+  isSessionRetry = false
 ): LeitnerRecord {
   const prev = existing ?? createDefaultLeitnerRecord(specimenId);
   let nextBox: LeitnerBox = prev.box;
@@ -98,6 +107,21 @@ export function applyLeitnerGrade(
     nextReviewAt = now + 4 * HOUR;
     correctDelta = 0;
     failDelta = 1;
+  } else if (isSessionRetry) {
+    // Passing a same-session retry after fail or doubt promotes Box 1 -> Box 2,
+    // preserves any reduced box >= 2 (e.g. 5->4, 4->3, 3->2, 2->2),
+    // and schedules tomorrow's verification at 00:00 instead of keeping +4h or skipping tomorrow.
+    nextBox = prev.box === 1 ? (Math.min(maxBox, 2) as LeitnerBox) : prev.box;
+    nextReviewAt =
+      nextBox === 1
+        ? now + LEITNER_INTERVALS_MS[1]
+        : computeStartOfFutureLocalDayMs(now, 1);
+    correctDelta = 1;
+  } else if (isEarlyReinforcement(existing, now)) {
+    // Extra practice ahead of schedule reinforces memory without skipping tomorrow's due check
+    nextBox = prev.box;
+    nextReviewAt = prev.nextReviewAt;
+    correctDelta = 1;
   } else {
     nextBox = prev.box >= maxBox ? prev.box : (Math.min(maxBox, prev.box + 1) as LeitnerBox);
     const days = LEITNER_DAYS_BY_BOX[nextBox];
@@ -171,15 +195,15 @@ export function buildStudyQueue(
     return batchSize === 'all' ? ordered : ordered.slice(0, batchSize);
   }
 
-  // First prioritize by urgency (Box 1 failures, then overdue cards, then unseen, then future)
+  // Prioritize by urgency: Box 1 failures -> Box 1 -> overdue -> already-studied (lowest box first) -> unseen
   const scored = pool.map((sp) => {
     const rec = leitner[sp.id];
-    let priority = 2; // unseen
+    let priority = 3; // unseen
     if (rec && rec.attempts > 0) {
       if (rec.box === 1 && rec.failCount > 0) priority = 0;
       else if (rec.box === 1) priority = 0.5;
       else if (rec.nextReviewAt <= now) priority = 1;
-      else priority = 3 + rec.box;
+      else priority = 2 + rec.box * 0.1;
     }
     return { sp, priority, jitter: Math.random() };
   });

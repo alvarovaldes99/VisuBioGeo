@@ -21,7 +21,10 @@ import {
   computeStudyPlanSnapshot,
   DAILY_NEW_GOAL_OPTIONS,
   LiveStudyUnit,
+  loadTodayBatch,
   makePinnedUnitKey,
+  resolveTodayPracticedBatch,
+  saveTodayBatch,
 } from '../services/studyPlanService';
 import {
   ALL_BLOCKS,
@@ -103,6 +106,11 @@ export function TodayView({
     return Math.min(activeUnit.unseenCount, target);
   }, [activeUnit, snapshot.remainingNewGoalToday, studyPlan.dailyNewGoal]);
 
+  const todayPracticedBatch = useMemo(
+    () => resolveTodayPracticedBatch(catalog, leitner, snapshot, loadTodayBatch()),
+    [catalog, leitner, snapshot]
+  );
+
   const launchUnitNewBatch = (unit: LiveStudyUnit, startInVisualPreview: boolean, count?: number) => {
     const batchCount = Math.min(
       unit.unseenSpecimens.length,
@@ -111,6 +119,13 @@ export function TodayView({
     if (batchCount <= 0) return;
 
     const lockedIds = unit.unseenSpecimens.slice(0, batchCount).map((sp) => sp.id);
+    const batchLabel = `${BLOCK_LABELS[unit.bloque]} · ${unit.subcategoria}`;
+    saveTodayBatch({
+      bloque: unit.bloque,
+      subcategoria: unit.subcategoria,
+      label: batchLabel,
+      specimenIds: lockedIds,
+    });
     onLaunchMemory({
       queueFilter: 'new',
       noteFilter: studyPlan.planNoteFilter,
@@ -118,9 +133,28 @@ export function TodayView({
       subcategory: unit.subcategoria,
       batchSize: batchCount <= 10 ? 10 : batchCount <= 15 ? 15 : 20,
       lockedSpecimenIds: lockedIds,
-      lockedBatchLabel: `${BLOCK_LABELS[unit.bloque]} · ${unit.subcategoria}`,
+      lockedBatchLabel: batchLabel,
       startInVisualPreview,
       preferredStudyMode: 'quiz',
+      adaptiveMode: false,
+    });
+  };
+
+  const launchTodayBatchPractice = () => {
+    if (!todayPracticedBatch || todayPracticedBatch.specimens.length === 0) return;
+    const batchLabel = todayPracticedBatch.label.includes('·')
+      ? todayPracticedBatch.label
+      : `${BLOCK_LABELS[todayPracticedBatch.bloque]} · ${todayPracticedBatch.subcategoria}`;
+    onLaunchMemory({
+      queueFilter: 'all',
+      noteFilter: studyPlan.planNoteFilter,
+      blocks: [todayPracticedBatch.bloque],
+      subcategory: todayPracticedBatch.subcategoria,
+      batchSize: 'all',
+      lockedSpecimenIds: todayPracticedBatch.specimens.map((sp) => sp.id),
+      lockedBatchLabel: `${batchLabel} · Refuerzo de hoy`,
+      startInVisualPreview: false,
+      preferredStudyMode: 'flashcard',
       adaptiveMode: false,
     });
   };
@@ -136,6 +170,37 @@ export function TodayView({
       blocks: blocksOverride ?? [...studyPlan.planBlocks],
       subcategory: subcategoryOverride,
       batchSize: batchOverride,
+      startInVisualPreview: false,
+      adaptiveMode: true,
+    });
+  };
+
+  const launchStudiedFreeReview = () => {
+    if (snapshot.seenSpecimens.length === 0) return;
+    // Prioritize already-studied specimens from lowest box / soonest review first, never mixing in unseen cards
+    const prioritized = [...snapshot.seenSpecimens]
+      .map((sp) => ({
+        sp,
+        box: leitner[sp.id]?.box ?? 1,
+        nextReviewAt: leitner[sp.id]?.nextReviewAt ?? 0,
+        jitter: Math.random(),
+      }))
+      .sort((a, b) => {
+        if (a.box !== b.box) return a.box - b.box;
+        if (a.nextReviewAt !== b.nextReviewAt) return a.nextReviewAt - b.nextReviewAt;
+        return a.jitter - b.jitter;
+      })
+      .slice(0, 15)
+      .map((item) => item.sp.id);
+
+    onLaunchMemory({
+      queueFilter: 'all',
+      noteFilter: studyPlan.planNoteFilter,
+      blocks: [...studyPlan.planBlocks],
+      subcategory: 'all',
+      batchSize: 'all',
+      lockedSpecimenIds: prioritized,
+      lockedBatchLabel: 'Repaso libre · Ya estudiadas',
       startInVisualPreview: false,
       adaptiveMode: true,
     });
@@ -514,24 +579,20 @@ export function TodayView({
                 <span>Empezar repaso de hoy</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
-            ) : (
+            ) : snapshot.seenSpecimens.length > 0 ? (
               <button
                 type="button"
-                onClick={() =>
-                  onLaunchMemory({
-                    queueFilter: 'all',
-                    noteFilter: studyPlan.planNoteFilter,
-                    blocks: [...studyPlan.planBlocks],
-                    subcategory: 'all',
-                    batchSize: 15,
-                    startInVisualPreview: false,
-                    adaptiveMode: true,
-                  })
-                }
+                onClick={launchStudiedFreeReview}
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer"
               >
-                <span>Repaso libre opcional (15)</span>
+                <span>
+                  Repasar ya estudiadas ({Math.min(15, snapshot.seenSpecimens.length)})
+                </span>
               </button>
+            ) : (
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Sin especies estudiadas todavía: empieza por tu primera tanda nueva.
+              </span>
             )}
           </div>
         </div>
@@ -663,6 +724,19 @@ export function TodayView({
                     <Play className="h-3.5 w-3.5" />
                     <span>Practicar directo</span>
                   </button>
+
+                  {todayPracticedBatch && todayPracticedBatch.specimens.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={launchTodayBatchPractice}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100 dark:hover:bg-emerald-900/45 text-emerald-800 dark:text-emerald-300 px-3.5 py-2.5 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>
+                        Volver a practicar la tanda de hoy ({todayPracticedBatch.specimens.length})
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -692,6 +766,18 @@ export function TodayView({
               </>
             ) : (
               <div className="flex flex-wrap items-center gap-2.5">
+                {todayPracticedBatch && todayPracticedBatch.specimens.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={launchTodayBatchPractice}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100 dark:hover:bg-emerald-900/45 text-emerald-800 dark:text-emerald-300 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    <span>
+                      Volver a practicar la tanda de hoy ({todayPracticedBatch.specimens.length})
+                    </span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={onOpenExam}

@@ -314,12 +314,24 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
   }, [updateStudyPlan]);
 
   const recordStudyGrade = useCallback(
-    (specimenId: string, grade: StudyGrade, maxBox: LeitnerBox = 5) => {
+    (
+      specimenId: string,
+      grade: StudyGrade,
+      maxBox: LeitnerBox = 5,
+      isSessionRetry = false
+    ) => {
       const safeId = sanitizeFirestoreId(specimenId, 'sp');
       const now = Date.now();
       const prevRecord = stateRef.current.leitner[safeId];
       const wasBrandNew = isSpecimenNew(prevRecord);
-      const updated = applyLeitnerGrade(prevRecord, safeId, grade, now, maxBox);
+      const updated = applyLeitnerGrade(
+        prevRecord,
+        safeId,
+        grade,
+        now,
+        maxBox,
+        isSessionRetry
+      );
 
       let nextPlan = stateRef.current.studyPlan;
       if (wasBrandNew) {

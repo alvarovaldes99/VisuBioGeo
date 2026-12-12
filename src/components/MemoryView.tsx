@@ -27,6 +27,7 @@ import {
   AdaptivePhase,
   buildStudyQueue,
   getAdaptivePhaseForBox,
+  isEarlyReinforcement,
   isSpecimenDueOrFailed,
   isSpecimenFailed,
   isSpecimenNew,
@@ -84,7 +85,12 @@ interface MemoryViewProps {
   leitner: Record<string, LeitnerRecord>;
   discardedPhotos: Set<string>;
   onDiscardPhoto: (url: string) => void;
-  onGrade: (specimenId: string, grade: StudyGrade, maxBox?: LeitnerBox) => void;
+  onGrade: (
+    specimenId: string,
+    grade: StudyGrade,
+    maxBox?: LeitnerBox,
+    isSessionRetry?: boolean
+  ) => void;
   launchRequest?: MemoryLaunchRequest | null;
   onConsumeLaunchRequest?: () => void;
   onBackToToday?: () => void;
@@ -130,30 +136,67 @@ function seededShuffle<T>(items: T[], seedStr: string): T[] {
   return arr;
 }
 
-function buildQuizOptions(target: Specimen, catalog: Specimen[], seedStr: string): Specimen[] {
+function buildQuizOptions(
+  target: Specimen,
+  catalog: Specimen[],
+  seedStr: string,
+  batchPool: Specimen[] = [],
+  leitner: Record<string, LeitnerRecord> = {}
+): Specimen[] {
   const targetNameNorm = normalizeText(getOfficialPrimaryName(target));
   const seenNames = new Set<string>([targetNameNorm]);
-
-  const sameSubcat: Specimen[] = [];
-  const otherSameBlock: Specimen[] = [];
   const targetSubcatNorm = normalizeText(target.subcategoria || '');
 
+  const batchSameSubcat: Specimen[] = [];
+  const batchSameBlock: Specimen[] = [];
+  const seenSameSubcat: Specimen[] = [];
+  const seenSameBlock: Specimen[] = [];
+  const unseenSameSubcat: Specimen[] = [];
+  const unseenSameBlock: Specimen[] = [];
+
+  const isSameSubcat = (sp: Specimen) =>
+    Boolean(targetSubcatNorm && normalizeText(sp.subcategoria || '') === targetSubcatNorm);
+
+  // Tier 1 & 2: Other specimens from the active batch (same subcategory first, then same block)
+  for (const sp of batchPool) {
+    if (sp.id === target.id || sp.bloque !== target.bloque) continue;
+    const primaryNorm = normalizeText(getOfficialPrimaryName(sp));
+    if (!primaryNorm || seenNames.has(primaryNorm)) continue;
+    seenNames.add(primaryNorm);
+
+    if (isSameSubcat(sp)) {
+      batchSameSubcat.push(sp);
+    } else {
+      batchSameBlock.push(sp);
+    }
+  }
+
+  // Tier 3-6: Studied specimens first (same subcategory -> same block), then unseen fallback
   for (const sp of catalog) {
     if (sp.id === target.id || sp.bloque !== target.bloque) continue;
     const primaryNorm = normalizeText(getOfficialPrimaryName(sp));
     if (!primaryNorm || seenNames.has(primaryNorm)) continue;
     seenNames.add(primaryNorm);
 
-    if (targetSubcatNorm && normalizeText(sp.subcategoria || '') === targetSubcatNorm) {
-      sameSubcat.push(sp);
+    const alreadyStudied = !isSpecimenNew(leitner[sp.id]);
+    const sameSub = isSameSubcat(sp);
+
+    if (alreadyStudied) {
+      if (sameSub) seenSameSubcat.push(sp);
+      else seenSameBlock.push(sp);
     } else {
-      otherSameBlock.push(sp);
+      if (sameSub) unseenSameSubcat.push(sp);
+      else unseenSameBlock.push(sp);
     }
   }
 
   const distractors = [
-    ...seededShuffle(sameSubcat, `${seedStr}-sub`),
-    ...seededShuffle(otherSameBlock, `${seedStr}-blk`),
+    ...seededShuffle(batchSameSubcat, `${seedStr}-bsub`),
+    ...seededShuffle(batchSameBlock, `${seedStr}-bblk`),
+    ...seededShuffle(seenSameSubcat, `${seedStr}-ssub`),
+    ...seededShuffle(seenSameBlock, `${seedStr}-sblk`),
+    ...seededShuffle(unseenSameSubcat, `${seedStr}-usub`),
+    ...seededShuffle(unseenSameBlock, `${seedStr}-ublk`),
   ].slice(0, 3);
 
   return seededShuffle([target, ...distractors], `${seedStr}-opts`);
@@ -257,13 +300,16 @@ export function MemoryView({
   );
 
   const startLockedPractice = useCallback(
-    (specimens: Specimen[], label: string | null) => {
+    (specimens: Specimen[], label: string | null, groupByAdaptivePhase = false) => {
       const shuffled = [...specimens].sort(() => Math.random() - 0.5);
       const items: StudyQueueItem[] = shuffled.map((sp) => ({
         specimen: sp,
         isRetry: false,
         phaseBox: leitner[sp.id]?.box ?? 1,
       }));
+      if (groupByAdaptivePhase) {
+        items.sort((a, b) => getAdaptivePhaseForBox(a.phaseBox) - getAdaptivePhaseForBox(b.phaseBox));
+      }
       setVisualPreviewSpecimens(null);
       setLockedBatchSpecimens(specimens);
       setLockedBatchLabel(label);
@@ -364,7 +410,7 @@ export function MemoryView({
             setIndex(0);
             resetCardState('');
           } else {
-            startLockedPractice(resolved, label);
+            startLockedPractice(resolved, label, nextAdaptive);
           }
           onConsumeLaunchRequest?.();
           return;
@@ -415,7 +461,20 @@ export function MemoryView({
   const retryLoopEnabled =
     Boolean(lockedBatchSpecimens) || filterMode === 'due' || filterMode === 'new';
 
-  // Deterministic 4-option choices per card (prefer active note pool when rich enough)
+  // Deterministic 4-option choices per card:
+  // 1) Active batch peers first (new batch / today reinforcement)
+  // 2) Already-studied specimens from same subcategory -> same block (Repaso de hoy)
+  // 3) Unseen catalog fallback from same subcategory -> same block
+  const activeBatchPool = useMemo(() => {
+    if (lockedBatchSpecimens && lockedBatchSpecimens.length > 0) {
+      return lockedBatchSpecimens;
+    }
+    if (filterMode === 'new') {
+      return queueItems.filter((item) => !item.isRetry).map((item) => item.specimen);
+    }
+    return [];
+  }, [lockedBatchSpecimens, filterMode, queueItems]);
+
   const quizOptions = useMemo(() => {
     if (!currentSpecimen) return [];
     const sameBlockInNotes = noteScopedCatalog.filter((sp) => sp.bloque === currentSpecimen.bloque);
@@ -423,9 +482,11 @@ export function MemoryView({
     return buildQuizOptions(
       currentSpecimen,
       poolForOptions,
-      `${sessionId}-${index}-${currentSpecimen.id}`
+      `${sessionId}-${index}-${currentSpecimen.id}`,
+      activeBatchPool,
+      leitner
     );
-  }, [currentSpecimen, noteScopedCatalog, catalog, sessionId, index]);
+  }, [currentSpecimen, noteScopedCatalog, catalog, sessionId, index, activeBatchPool, leitner]);
 
   // Focus first text input cleanly when entering a new unrevealed card in write mode
   useEffect(() => {
@@ -591,7 +652,7 @@ export function MemoryView({
   const handleRate = useCallback(
     (grade: StudyGrade) => {
       if (!currentItem || !currentSpecimen) return;
-      onGrade(currentSpecimen.id, grade, modeMaxBox);
+      onGrade(currentSpecimen.id, grade, modeMaxBox, isRetryCappedToBox2);
       setSessionStats((prev) => ({
         ...prev,
         [grade]: prev[grade] + 1,
@@ -624,7 +685,17 @@ export function MemoryView({
       setIndex(nextIndex);
       resetCardState(updatedQueue[nextIndex]?.specimen.id ?? '');
     },
-    [currentItem, currentSpecimen, onGrade, modeMaxBox, queueItems, retryLoopEnabled, index, resetCardState]
+    [
+      currentItem,
+      currentSpecimen,
+      onGrade,
+      modeMaxBox,
+      isRetryCappedToBox2,
+      queueItems,
+      retryLoopEnabled,
+      index,
+      resetCardState,
+    ]
   );
 
   // Adaptive keyboard shortcuts across all 3 modes (disabled while in visual preview)
@@ -666,6 +737,7 @@ export function MemoryView({
 
   const isSessionDone = queueItems.length > 0 && index >= queueItems.length;
   const currentRecord = currentSpecimen ? leitner[currentSpecimen.id] : undefined;
+  const isCardEarlyReinforcement = !isRetryCappedToBox2 && isEarlyReinforcement(currentRecord);
   const remainingRetriesCount = Math.max(0, queueItems.length - initialUniqueCount);
 
   const suggestedGrade: StudyGrade | null = useMemo(() => {
@@ -1892,6 +1964,16 @@ export function MemoryView({
                       <span className="text-[10px] opacity-85">
                         {(() => {
                           const curBox = currentRecord?.box ?? 1;
+                          if (isRetryCappedToBox2) {
+                            const retryBox =
+                              curBox === 1 ? Math.min(modeMaxBox, 2) : curBox;
+                            const label = `Caja ${retryBox} · Mañana`;
+                            return suggestedGrade === 'easy' ? `Sugerido · ${label}` : label;
+                          }
+                          if (isCardEarlyReinforcement) {
+                            const label = `Refuerzo · Caja ${curBox}`;
+                            return suggestedGrade === 'easy' ? `Sugerido · ${label}` : label;
+                          }
                           const atCap = curBox >= modeMaxBox;
                           const targetLabel = atCap
                             ? `Mantiene Caja ${curBox}`
@@ -1904,19 +1986,34 @@ export function MemoryView({
                     </button>
                   </div>
 
-                  {(currentRecord?.box ?? 1) >= modeMaxBox && modeMaxBox < 5 && !isRetryCappedToBox2 && (
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {studyMode === 'quiz'
-                        ? 'Tope del modo Test: Caja 2. Para subir más, repásalo en Flashcard (hasta Caja 3) o en Escribir / Simulacro (hasta Caja 5).'
-                        : isGeoWriteNameOnly
-                          ? 'Tope de Solo nombre en Geología: Caja 3. Cambia a Formulario completo o haz un Simulacro para consolidarlo en Caja 4 y 5.'
-                          : 'Tope de Flashcard: Caja 3. Para consolidarlo en Caja 4 y 5, escríbelo de memoria en Escribir o Simulacro.'}
+                  {isCardEarlyReinforcement && (
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                      Práctica de refuerzo adelantada: al acertarla mantiene su Caja{' '}
+                      {currentRecord?.box} y su fecha de repaso para no saltarte la comprobación del
+                      día siguiente.
                     </p>
                   )}
 
+                  {!isCardEarlyReinforcement &&
+                    (currentRecord?.box ?? 1) >= modeMaxBox &&
+                    modeMaxBox < 5 &&
+                    !isRetryCappedToBox2 && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {studyMode === 'quiz'
+                          ? 'Tope del modo Test: Caja 2. Para subir más, repásalo en Flashcard (hasta Caja 3) o en Escribir / Simulacro (hasta Caja 5).'
+                          : isGeoWriteNameOnly
+                            ? 'Tope de Solo nombre en Geología: Caja 3. Cambia a Formulario completo o haz un Simulacro para consolidarlo en Caja 4 y 5.'
+                            : 'Tope de Flashcard: Caja 3. Para consolidarlo en Caja 4 y 5, escríbelo de memoria en Escribir o Simulacro.'}
+                      </p>
+                    )}
+
                   {isRetryCappedToBox2 && (
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Al superarla tras un fallo en esta sesión, queda fijada en Caja 2 para comprobarla mañana.
+                      Al superarla en este reintento, queda en Caja{' '}
+                      {(currentRecord?.box ?? 1) === 1
+                        ? Math.min(modeMaxBox, 2)
+                        : currentRecord?.box}{' '}
+                      programada para comprobarla mañana.
                     </p>
                   )}
                 </div>
