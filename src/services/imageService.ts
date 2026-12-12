@@ -1,4 +1,4 @@
-import { isBioBlock, Specimen, SpecimenPhoto } from '../types/visu';
+import { isBioBlock, Specimen, SpecimenBlock, SpecimenPhoto } from '../types/visu';
 
 const EXCLUDED_WIKIMEDIA_KEYWORDS = [
   'map',
@@ -15,18 +15,39 @@ const EXCLUDED_WIKIMEDIA_KEYWORDS = [
 
 const ALLOWED_WIKIMEDIA_MIMES = new Set(['image/jpeg', 'image/png']);
 
+const ANIMAL_ICONIC_TAXA = new Set([
+  'Animalia',
+  'Actinopterygii',
+  'Amphibia',
+  'Arachnida',
+  'Aves',
+  'Insecta',
+  'Mammalia',
+  'Mollusca',
+  'Reptilia',
+]);
+
 // Session-level in-memory caches
 const photoGalleryCache = new Map<string, SpecimenPhoto[]>();
 const inFlightRequests = new Map<string, Promise<SpecimenPhoto[]>>();
 const lastShownUrlBySpecimen = new Map<string, string>();
+const resolvedTaxonCache = new Map<string, ResolvedInatTaxon | null>();
+
+function isGenusOnlyQuery(scientificName: string): boolean {
+  return /\s+spp?\.?$/i.test(scientificName.trim());
+}
 
 function normalizeInatTaxonQuery(scientificName: string): string {
   return scientificName.trim().replace(/\s+spp?\.?$/i, '').trim();
 }
 
-function getCacheKey(specimen: Pick<Specimen, 'bloque' | 'nombreCientifico' | 'wikimediaCategory' | 'nombre'>): string {
+function getCacheKey(
+  specimen: Pick<Specimen, 'bloque' | 'nombreCientifico' | 'wikimediaCategory' | 'nombre'>
+): string {
   if (isBioBlock(specimen.bloque)) {
-    return `inat:${normalizeInatTaxonQuery(specimen.nombreCientifico || '').toLowerCase()}`;
+    return `inat:${specimen.bloque}:${normalizeInatTaxonQuery(
+      specimen.nombreCientifico || ''
+    ).toLowerCase()}`;
   }
   return `wiki:${(specimen.wikimediaCategory || specimen.nombre || '').trim().toLowerCase()}`;
 }
@@ -45,9 +66,164 @@ function isExcludedWikimediaTitle(title: string): boolean {
   return EXCLUDED_WIKIMEDIA_KEYWORDS.some((kw) => lower.includes(kw));
 }
 
+function matchesIconicTaxonForBlock(
+  iconicTaxonName: string | undefined,
+  bloque?: SpecimenBlock
+): boolean {
+  if (!bloque || !iconicTaxonName) return true;
+  if (bloque === 'animal') {
+    return ANIMAL_ICONIC_TAXA.has(iconicTaxonName);
+  }
+  if (bloque === 'vegetal') {
+    return iconicTaxonName === 'Plantae';
+  }
+  if (bloque === 'hongo' || bloque === 'liquen') {
+    return iconicTaxonName === 'Fungi';
+  }
+  if (bloque === 'alga') {
+    return (
+      iconicTaxonName === 'Chromista' ||
+      iconicTaxonName === 'Plantae' ||
+      iconicTaxonName === 'Protozoa' ||
+      iconicTaxonName === 'Bacteria' ||
+      !ANIMAL_ICONIC_TAXA.has(iconicTaxonName)
+    );
+  }
+  return true;
+}
+
+interface InatTaxonCandidate {
+  id: number;
+  name?: string;
+  rank?: string;
+  is_active?: boolean;
+  matched_term?: string;
+  iconic_taxon_name?: string;
+  observations_count?: number;
+  default_photo?: {
+    medium_url?: string;
+    url?: string;
+    attribution?: string;
+    license_code?: string;
+  };
+}
+
+interface ResolvedInatTaxon {
+  id: number;
+  name: string;
+  defaultPhoto?: SpecimenPhoto;
+}
+
+function toTaxonDefaultPhoto(taxon: InatTaxonCandidate): SpecimenPhoto | undefined {
+  const rawUrl = taxon.default_photo?.medium_url || taxon.default_photo?.url;
+  if (!rawUrl) return undefined;
+  return {
+    url: toLargeInatUrl(rawUrl),
+    source: 'inaturalist',
+    attribution: taxon.default_photo?.attribution || `${taxon.name || 'Taxón'} · iNaturalist`,
+    fileName: `Taxón iNaturalist #${taxon.id}`,
+    sourceUrl: `https://www.inaturalist.org/taxa/${taxon.id}`,
+  };
+}
+
+function pickBestTaxonCandidate(
+  candidates: InatTaxonCandidate[],
+  targetLower: string,
+  genusOnly: boolean,
+  bloque?: SpecimenBlock
+): InatTaxonCandidate | null {
+  const active = candidates.filter((t) => t.is_active !== false);
+  const pool = active.length > 0 ? active : candidates;
+
+  const isExactName = (t: InatTaxonCandidate) => (t.name || '').trim().toLowerCase() === targetLower;
+  const isExactMatched = (t: InatTaxonCandidate) =>
+    (t.matched_term || '').trim().toLowerCase() === targetLower;
+  const isPreferredRank = (t: InatTaxonCandidate) =>
+    genusOnly
+      ? t.rank === 'genus'
+      : t.rank === 'species' || t.rank === 'subspecies' || t.rank === 'hybrid';
+  const isRightBlock = (t: InatTaxonCandidate) =>
+    matchesIconicTaxonForBlock(t.iconic_taxon_name, bloque);
+
+  const byObsDesc = (a: InatTaxonCandidate, b: InatTaxonCandidate) =>
+    (b.observations_count || 0) - (a.observations_count || 0);
+
+  // Strict priority ladder — never accept partial word matches like "Myiopsitta monachus" for "Monachus monachus"
+  const tiers: Array<(t: InatTaxonCandidate) => boolean> = [
+    (t) => isExactName(t) && isRightBlock(t) && isPreferredRank(t),
+    (t) => isExactName(t) && isRightBlock(t),
+    (t) => isExactMatched(t) && isRightBlock(t) && isPreferredRank(t),
+    (t) => isExactMatched(t) && isRightBlock(t),
+    (t) => isExactName(t) && isPreferredRank(t),
+    (t) => isExactName(t),
+  ];
+
+  for (const predicate of tiers) {
+    const matches = pool.filter(predicate).sort(byObsDesc);
+    if (matches.length > 0) {
+      return matches[0];
+    }
+  }
+
+  return null;
+}
+
+async function resolveInatTaxon(
+  scientificName: string,
+  bloque?: SpecimenBlock
+): Promise<ResolvedInatTaxon | null> {
+  const trimmed = normalizeInatTaxonQuery(scientificName);
+  if (!trimmed) return null;
+
+  const genusOnly = isGenusOnlyQuery(scientificName);
+  const targetLower = trimmed.toLowerCase();
+  const cacheKey = `${bloque || 'any'}:${genusOnly ? 'genus' : 'species'}:${targetLower}`;
+
+  if (resolvedTaxonCache.has(cacheKey)) {
+    return resolvedTaxonCache.get(cacheKey) ?? null;
+  }
+
+  const fetchCandidates = async (endpoint: 'autocomplete' | 'search'): Promise<InatTaxonCandidate[]> => {
+    const url =
+      endpoint === 'autocomplete'
+        ? `https://api.inaturalist.org/v1/taxa/autocomplete?q=${encodeURIComponent(trimmed)}&per_page=15`
+        : `https://api.inaturalist.org/v1/taxa?q=${encodeURIComponent(trimmed)}&is_active=true&per_page=20`;
+    const resp = await fetch(url);
+    if (!resp.ok) {
+      throw new Error(`iNaturalist Taxa HTTP ${resp.status}`);
+    }
+    const data = (await resp.json()) as { results?: InatTaxonCandidate[] };
+    return data.results || [];
+  };
+
+  let best: InatTaxonCandidate | null = null;
+  const autoCandidates = await fetchCandidates('autocomplete');
+  best = pickBestTaxonCandidate(autoCandidates, targetLower, genusOnly, bloque);
+
+  if (!best) {
+    const searchCandidates = await fetchCandidates('search');
+    best = pickBestTaxonCandidate(searchCandidates, targetLower, genusOnly, bloque);
+  }
+
+  const resolved: ResolvedInatTaxon | null = best
+    ? {
+        id: best.id,
+        name: best.name || trimmed,
+        defaultPhoto: toTaxonDefaultPhoto(best),
+      }
+    : null;
+
+  resolvedTaxonCache.set(cacheKey, resolved);
+  return resolved;
+}
+
 interface InatObservation {
   id: number;
   uri?: string;
+  taxon?: {
+    id?: number;
+    ancestor_ids?: number[];
+  };
   user?: {
     name?: string;
     login?: string;
@@ -59,15 +235,21 @@ interface InatObservation {
   }>;
 }
 
-export async function fetchInaturalistPhotos(scientificName: string): Promise<SpecimenPhoto[]> {
+export async function fetchInaturalistPhotos(
+  scientificName: string,
+  bloque?: SpecimenBlock
+): Promise<SpecimenPhoto[]> {
   const trimmed = normalizeInatTaxonQuery(scientificName);
   if (!trimmed) return [];
 
+  const resolved = await resolveInatTaxon(scientificName, bloque);
+  if (!resolved) {
+    return [];
+  }
+
   const queryObservations = async (researchOnly: boolean): Promise<SpecimenPhoto[]> => {
     const gradeParam = researchOnly ? '&quality_grade=research' : '';
-    const url = `https://api.inaturalist.org/v1/observations?taxon_name=${encodeURIComponent(
-      trimmed
-    )}${gradeParam}&photos=true&per_page=15&order_by=votes`;
+    const url = `https://api.inaturalist.org/v1/observations?taxon_id=${resolved.id}${gradeParam}&photos=true&per_page=15&order_by=votes`;
 
     const response = await fetch(url);
     if (!response.ok) {
@@ -80,6 +262,15 @@ export async function fetchInaturalistPhotos(scientificName: string): Promise<Sp
 
     for (const obs of results) {
       if (!obs.photos || obs.photos.length === 0) continue;
+
+      // Double-check taxon membership so unrelated species can never leak in
+      if (obs.taxon) {
+        const matchesId = obs.taxon.id === resolved.id;
+        const matchesDescendant =
+          Array.isArray(obs.taxon.ancestor_ids) && obs.taxon.ancestor_ids.includes(resolved.id);
+        if (!matchesId && !matchesDescendant) continue;
+      }
+
       // Take up to 2 photos per observation to maximize visual variety across different specimens
       let takenFromObs = 0;
       for (const p of obs.photos) {
@@ -107,7 +298,11 @@ export async function fetchInaturalistPhotos(scientificName: string): Promise<Sp
 
   const primary = await queryObservations(true);
   if (primary.length > 0) return primary;
-  return queryObservations(false);
+
+  const secondary = await queryObservations(false);
+  if (secondary.length > 0) return secondary;
+
+  return resolved.defaultPhoto ? [resolved.defaultPhoto] : [];
 }
 
 interface WikimediaPage {
@@ -143,7 +338,8 @@ function extractWikimediaPhotos(pages: Record<string, WikimediaPage> | undefined
       source: 'wikimedia',
       attribution: `Wikimedia Commons · ${cleanFileName}`,
       fileName: cleanFileName,
-      sourceUrl: info.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(title)}`,
+      sourceUrl:
+        info.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(title)}`,
     });
   }
 
@@ -204,7 +400,9 @@ export async function fetchWikimediaPhotos(
   try {
     const searchResp = await fetch(searchUrl);
     if (!searchResp.ok) return primaryPhotos;
-    const searchData = (await searchResp.json()) as { query?: { pages?: Record<string, WikimediaPage> } };
+    const searchData = (await searchResp.json()) as {
+      query?: { pages?: Record<string, WikimediaPage> };
+    };
     const fallbackPhotos = extractWikimediaPhotos(searchData.query?.pages);
 
     const merged: SpecimenPhoto[] = [...primaryPhotos];
@@ -239,7 +437,7 @@ export async function getSpecimenPhotos(
     try {
       let photos: SpecimenPhoto[] = [];
       if (isBioBlock(specimen.bloque)) {
-        photos = await fetchInaturalistPhotos(specimen.nombreCientifico || '');
+        photos = await fetchInaturalistPhotos(specimen.nombreCientifico || '', specimen.bloque);
       } else {
         photos = await fetchWikimediaPhotos(
           specimen.wikimediaCategory || specimen.nombre || '',
@@ -275,9 +473,8 @@ export function pickRandomSpecimenPhoto(
   if (available.length === 0) return null;
 
   const lastUrl = excludeUrl ?? lastShownUrlBySpecimen.get(specimenId);
-  const candidates = available.length > 1 && lastUrl
-    ? available.filter((p) => p.url !== lastUrl)
-    : available;
+  const candidates =
+    available.length > 1 && lastUrl ? available.filter((p) => p.url !== lastUrl) : available;
 
   const chosen = candidates[Math.floor(Math.random() * candidates.length)] || available[0];
   lastShownUrlBySpecimen.set(specimenId, chosen.url);
