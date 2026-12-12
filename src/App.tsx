@@ -1,55 +1,74 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Menu, Moon, Sun, X } from 'lucide-react';
 import { AccountControl } from './components/AccountControl';
-import { CatalogCsvView } from './components/CatalogCsvView';
 import { ExamView } from './components/ExamView';
 import { ExploreView } from './components/ExploreView';
 import { MemoryView } from './components/MemoryView';
 import { StatsView } from './components/StatsView';
+import { StudyGuideModal } from './components/StudyGuideModal';
+import { TodayView } from './components/TodayView';
 import { useAuth } from './hooks/useAuth';
 import { useVisuStore } from './hooks/useVisuStore';
-import { ActiveTab } from './types/visu';
+import { CURRENT_GUIDE_VERSION } from './services/studyPlanService';
+import {
+  ActiveTab,
+  ALL_BLOCKS,
+  ExploreLaunchRequest,
+  MemoryLaunchRequest,
+} from './types/visu';
 
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string }> = [
-  { id: 'explorar', label: 'Explorar' },
+  { id: 'hoy', label: 'Hoy' },
   { id: 'memoria', label: 'Memoria' },
   { id: 'simulacro', label: 'Simulacro' },
+  { id: 'explorar', label: 'Explorar' },
   { id: 'estadisticas', label: 'Estadísticas' },
-  { id: 'catalogo', label: 'Catálogo' },
 ];
 
 const VIEW_META: Record<ActiveTab, { title: string; subtitle: string }> = {
-  explorar: {
-    title: 'Gabinete de Fichas Visu',
-    subtitle: 'Catálogo completo de 9 bloques (Biología, Geología y Anatomía · Orden 1/2025 · Especialidad 208)',
+  hoy: {
+    title: 'Programa de Estudio Diario',
+    subtitle:
+      'Repaso espaciado del día, tanda nueva guiada por subcategorías y temario vivo de los 9 bloques',
   },
   memoria: {
     title: 'Repaso Espaciado Leitner',
-    subtitle: 'Entrena el reconocimiento visual con fotografías reales variadas y cajas de memoria',
+    subtitle:
+      'Entrena el reconocimiento visual con colas separadas, tandas guiadas y cajas de memoria',
   },
   simulacro: {
     title: 'Simulacro Oficial de Examen',
-    subtitle: 'Corrección determinista sobre 10 y equivalencia ponderada sobre 2 puntos (20% práctica)',
+    subtitle:
+      'Corrección determinista sobre 10 y equivalencia ponderada sobre 2 puntos (20% práctica)',
+  },
+  explorar: {
+    title: 'Explorar y Gestionar Catálogo',
+    subtitle:
+      'Consulta fichas con fotografías reales o amplía tu catálogo con nuevas especies y archivos CSV',
   },
   estadisticas: {
     title: 'Estadísticas y Copias de Seguridad',
-    subtitle: 'Evolución por bloque oficial, ejemplares más fallados, sincronización en la nube y respaldo JSON',
-  },
-  catalogo: {
-    title: 'Catálogo y Gestor CSV',
-    subtitle: 'Amplía fichas con comprobación fotográfica en vivo o importa/exporta hojas de cálculo',
+    subtitle:
+      'Evolución por bloque oficial, ejemplares más fallados, sincronización en la nube y respaldo JSON',
   },
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('explorar');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('hoy');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [memoryInitialFailedOnly, setMemoryInitialFailedOnly] = useState(false);
+  const [memoryLaunchRequest, setMemoryLaunchRequest] = useState<MemoryLaunchRequest | null>(null);
+  const [exploreLaunchRequest, setExploreLaunchRequest] = useState<ExploreLaunchRequest | null>(
+    null
+  );
+  const [guideOpen, setGuideOpen] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
     actionLabel?: string;
     onAction?: () => void;
   } | null>(null);
+
+  const launchNonceRef = useRef(1);
+  const autoGuideCheckedRef = useRef(false);
 
   const showToast = useCallback(
     (message: string, action?: { label: string; onClick: () => void }) => {
@@ -68,6 +87,23 @@ export default function App() {
     authReady: authState.authReady,
     onNotice: (msg) => showToast(msg),
   });
+
+  // Show the 3-step visual onboarding guide once on first use of this version
+  useEffect(() => {
+    if (autoGuideCheckedRef.current) return;
+    if (!authState.authReady) return;
+    if (authState.user && store.syncState === 'syncing') return;
+
+    autoGuideCheckedRef.current = true;
+    if (store.state.studyPlan.guideSeenVersion < CURRENT_GUIDE_VERSION) {
+      setGuideOpen(true);
+    }
+  }, [authState.authReady, authState.user, store.syncState, store.state.studyPlan.guideSeenVersion]);
+
+  const handleCloseGuide = useCallback(() => {
+    setGuideOpen(false);
+    store.markGuideSeen();
+  }, [store]);
 
   useEffect(() => {
     if (!toast) return;
@@ -103,11 +139,32 @@ export default function App() {
     [store, showToast]
   );
 
-  const handleJumpToFailedReview = useCallback(() => {
-    setMemoryInitialFailedOnly(true);
+  const handleLaunchMemory = useCallback((req: Omit<MemoryLaunchRequest, 'nonce'>) => {
+    launchNonceRef.current += 1;
+    setMemoryLaunchRequest({ ...req, nonce: launchNonceRef.current });
     setActiveTab('memoria');
+    setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  const handleLaunchExplore = useCallback((req: Omit<ExploreLaunchRequest, 'nonce'>) => {
+    launchNonceRef.current += 1;
+    setExploreLaunchRequest({ ...req, nonce: launchNonceRef.current });
+    setActiveTab('explorar');
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleJumpToFailedReview = useCallback(() => {
+    handleLaunchMemory({
+      queueFilter: 'failed',
+      noteFilter: 'all',
+      blocks: [...ALL_BLOCKS],
+      subcategory: 'all',
+      batchSize: 'all',
+      startInVisualPreview: false,
+    });
+  }, [handleLaunchMemory]);
 
   const handleNavigate = (tab: ActiveTab) => {
     setActiveTab(tab);
@@ -125,7 +182,7 @@ export default function App() {
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
-            onClick={() => handleNavigate('explorar')}
+            onClick={() => handleNavigate('hoy')}
             className="text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
             VisuBioGeo CV
@@ -257,7 +314,9 @@ export default function App() {
             type="button"
             onClick={store.toggleTheme}
             className="self-start sm:self-auto inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            aria-label={store.state.theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            aria-label={
+              store.state.theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'
+            }
           >
             {store.state.theme === 'dark' ? (
               <>
@@ -274,12 +333,17 @@ export default function App() {
         </div>
 
         {/* Active View */}
-        {activeTab === 'explorar' && (
-          <ExploreView
+        {activeTab === 'hoy' && (
+          <TodayView
             catalog={store.catalog}
             leitner={store.state.leitner}
-            discardedPhotos={store.discardedPhotoSet}
-            onDiscardPhoto={handleDiscardPhoto}
+            examHistory={store.state.examHistory}
+            studyPlan={store.state.studyPlan}
+            onUpdateStudyPlan={store.updateStudyPlan}
+            onLaunchMemory={handleLaunchMemory}
+            onLaunchExplore={handleLaunchExplore}
+            onOpenExam={() => handleNavigate('simulacro')}
+            onOpenGuide={() => setGuideOpen(true)}
           />
         )}
 
@@ -290,8 +354,9 @@ export default function App() {
             discardedPhotos={store.discardedPhotoSet}
             onDiscardPhoto={handleDiscardPhoto}
             onGrade={store.recordStudyGrade}
-            initialOnlyFailed={memoryInitialFailedOnly}
-            onConsumeInitialFilter={() => setMemoryInitialFailedOnly(false)}
+            launchRequest={memoryLaunchRequest}
+            onConsumeLaunchRequest={() => setMemoryLaunchRequest(null)}
+            onBackToToday={() => handleNavigate('hoy')}
           />
         )}
 
@@ -302,6 +367,23 @@ export default function App() {
             onDiscardPhoto={handleDiscardPhoto}
             onExamCompleted={store.recordExamSession}
             onReviewFailedInMemory={handleJumpToFailedReview}
+          />
+        )}
+
+        {activeTab === 'explorar' && (
+          <ExploreView
+            catalog={store.catalog}
+            catalogReplaced={store.state.catalogReplaced}
+            leitner={store.state.leitner}
+            discardedPhotos={store.discardedPhotoSet}
+            onDiscardPhoto={handleDiscardPhoto}
+            onAddSpecimen={store.addSpecimen}
+            onDeleteSpecimen={store.deleteSpecimen}
+            onImportSpecimens={store.importSpecimens}
+            onRestoreDefaultCatalog={store.restoreDefaultCatalog}
+            onNotify={showToast}
+            launchRequest={exploreLaunchRequest}
+            onConsumeLaunchRequest={() => setExploreLaunchRequest(null)}
           />
         )}
 
@@ -322,25 +404,14 @@ export default function App() {
             onResetProgress={store.resetProgressOnly}
           />
         )}
-
-        {activeTab === 'catalogo' && (
-          <CatalogCsvView
-            catalog={store.catalog}
-            catalogReplaced={store.state.catalogReplaced}
-            onAddSpecimen={store.addSpecimen}
-            onDeleteSpecimen={store.deleteSpecimen}
-            onImportSpecimens={store.importSpecimens}
-            onRestoreDefaultCatalog={store.restoreDefaultCatalog}
-            onNotify={showToast}
-          />
-        )}
       </main>
 
       {/* Quiet Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-950 py-5">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span>
-            VisuBioGeo CV · Especialidad 208 (Biología y Geología, Comunitat Valenciana · Orden 1/2025)
+            VisuBioGeo CV · Especialidad 208 (Biología y Geología, Comunitat Valenciana · Orden
+            1/2025)
           </span>
           <span>
             Fotografías reales vía iNaturalist y Wikimedia Commons ·{' '}
@@ -348,6 +419,9 @@ export default function App() {
           </span>
         </div>
       </footer>
+
+      {/* First-Time Visual Quick Guide Modal */}
+      <StudyGuideModal open={guideOpen} onClose={handleCloseGuide} />
 
       {/* Non-intrusive Toast Notification */}
       {toast && (

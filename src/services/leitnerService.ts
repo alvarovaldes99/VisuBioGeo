@@ -1,4 +1,11 @@
-import { LeitnerBox, LeitnerRecord, Specimen, StudyGrade } from '../types/visu';
+import {
+  BatchSizeOption,
+  LeitnerBox,
+  LeitnerRecord,
+  MemoryQueueFilter,
+  Specimen,
+  StudyGrade,
+} from '../types/visu';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -10,6 +17,14 @@ export const LEITNER_INTERVALS_MS: Record<LeitnerBox, number> = {
   3: 3 * DAY,
   4: 7 * DAY,
   5: 14 * DAY,
+};
+
+export const LEITNER_DAYS_BY_BOX: Record<LeitnerBox, number> = {
+  1: 0,
+  2: 1,
+  3: 3,
+  4: 7,
+  5: 14,
 };
 
 export const LEITNER_BOX_LABELS: Record<LeitnerBox, string> = {
@@ -27,6 +42,26 @@ export const LEITNER_MAX_BOX_BY_MODE = {
   write: 5 as LeitnerBox,
   exam: 5 as LeitnerBox,
 } as const;
+
+export type AdaptivePhase = 1 | 2 | 3;
+
+export function getAdaptivePhaseForBox(box: LeitnerBox | undefined): AdaptivePhase {
+  if (!box || box <= 1) return 1;
+  if (box === 2) return 2;
+  return 3;
+}
+
+/**
+ * Returns the local midnight timestamp (00:00:00.000) `daysAhead` calendar days
+ * after `now`, so multi-day Leitner intervals become due first thing in the
+ * morning instead of waiting for an exact 24-hour clock timestamp.
+ */
+export function computeStartOfFutureLocalDayMs(now: number, daysAhead: number): number {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + daysAhead);
+  return d.getTime();
+}
 
 export function createDefaultLeitnerRecord(specimenId: string): LeitnerRecord {
   return {
@@ -49,29 +84,31 @@ export function applyLeitnerGrade(
 ): LeitnerRecord {
   const prev = existing ?? createDefaultLeitnerRecord(specimenId);
   let nextBox: LeitnerBox = prev.box;
-  let intervalMs = LEITNER_INTERVALS_MS[1];
+  let nextReviewAt = now + LEITNER_INTERVALS_MS[1];
   let correctDelta = 0;
   let failDelta = 0;
 
   if (grade === 'fail') {
     nextBox = 1;
-    intervalMs = LEITNER_INTERVALS_MS[1];
+    nextReviewAt = now + LEITNER_INTERVALS_MS[1];
     failDelta = 1;
   } else if (grade === 'doubt') {
     nextBox = prev.box > 2 ? ((prev.box - 1) as LeitnerBox) : prev.box;
-    intervalMs = 4 * HOUR;
+    nextReviewAt = now + 4 * HOUR;
     correctDelta = 0;
     failDelta = 1;
   } else {
     nextBox = prev.box >= maxBox ? prev.box : (Math.min(maxBox, prev.box + 1) as LeitnerBox);
-    intervalMs = LEITNER_INTERVALS_MS[nextBox];
+    const days = LEITNER_DAYS_BY_BOX[nextBox];
+    nextReviewAt =
+      days > 0 ? computeStartOfFutureLocalDayMs(now, days) : now + LEITNER_INTERVALS_MS[1];
     correctDelta = 1;
   }
 
   return {
     specimenId,
     box: nextBox,
-    nextReviewAt: now + intervalMs,
+    nextReviewAt,
     attempts: prev.attempts + 1,
     correctCount: prev.correctCount + correctDelta,
     failCount: prev.failCount + failDelta,
@@ -79,43 +116,61 @@ export function applyLeitnerGrade(
   };
 }
 
-export function isSpecimenDueOrFailed(record: LeitnerRecord | undefined, now = Date.now()): boolean {
-  if (!record) return false;
-  if (record.box === 1 && record.failCount > 0) return true;
-  if (record.failCount > record.correctCount) return true;
-  if (record.attempts > 0 && record.nextReviewAt <= now) return true;
-  return false;
+export function isSpecimenNew(record: LeitnerRecord | undefined): boolean {
+  return !record || record.attempts === 0;
 }
 
+/**
+ * Strictly checks whether an already-studied specimen is due today.
+ * - Box 1 cards remain due until graduated to Box 2+.
+ * - Box 2–5 cards strictly follow their scheduled calendar day (nextReviewAt <= now),
+ *   so passing a historically failed card cleanly removes it from Repaso de hoy.
+ */
+export function isSpecimenDueOrFailed(record: LeitnerRecord | undefined, now = Date.now()): boolean {
+  if (!record || record.attempts === 0) return false;
+  if (record.box === 1) return true;
+  return record.nextReviewAt <= now;
+}
+
+/**
+ * Identifies troubled specimens for the targeted "Solo fallados" drill queue.
+ */
 export function isSpecimenFailed(record: LeitnerRecord | undefined): boolean {
-  if (!record) return false;
-  return record.failCount > 0 && (record.box === 1 || record.failCount >= record.correctCount);
+  if (!record || record.attempts === 0) return false;
+  return record.failCount > 0 && (record.box === 1 || record.failCount > record.correctCount);
 }
 
 export function buildStudyQueue(
   specimens: Specimen[],
   leitner: Record<string, LeitnerRecord>,
-  onlyDueOrFailed: boolean,
-  onlyFailed = false
+  queueFilter: MemoryQueueFilter,
+  batchSize: BatchSizeOption = 'all',
+  shuffleNew = false,
+  groupByAdaptivePhase = false
 ): Specimen[] {
   const now = Date.now();
   let pool = specimens;
 
-  if (onlyFailed) {
+  if (queueFilter === 'failed') {
     pool = specimens.filter((sp) => isSpecimenFailed(leitner[sp.id]));
-  } else if (onlyDueOrFailed) {
-    pool = specimens.filter((sp) => {
-      const rec = leitner[sp.id];
-      return !rec || isSpecimenDueOrFailed(rec, now);
-    });
+  } else if (queueFilter === 'due') {
+    pool = specimens.filter((sp) => isSpecimenDueOrFailed(leitner[sp.id], now));
+  } else if (queueFilter === 'new') {
+    pool = specimens.filter((sp) => isSpecimenNew(leitner[sp.id]));
   }
 
-  // Sort by priority: failed/due box 1 first, then due higher boxes, then unseen, then future
+  if (queueFilter === 'new') {
+    const ordered = shuffleNew ? [...pool].sort(() => Math.random() - 0.5) : [...pool];
+    return batchSize === 'all' ? ordered : ordered.slice(0, batchSize);
+  }
+
+  // First prioritize by urgency (Box 1 failures, then overdue cards, then unseen, then future)
   const scored = pool.map((sp) => {
     const rec = leitner[sp.id];
     let priority = 2; // unseen
-    if (rec) {
-      if (rec.failCount > 0 && rec.box === 1) priority = 0;
+    if (rec && rec.attempts > 0) {
+      if (rec.box === 1 && rec.failCount > 0) priority = 0;
+      else if (rec.box === 1) priority = 0.5;
       else if (rec.nextReviewAt <= now) priority = 1;
       else priority = 3 + rec.box;
     }
@@ -123,5 +178,21 @@ export function buildStudyQueue(
   });
 
   scored.sort((a, b) => (a.priority !== b.priority ? a.priority - b.priority : a.jitter - b.jitter));
-  return scored.map((item) => item.sp);
+  const selected =
+    batchSize === 'all' ? scored.map((item) => item.sp) : scored.slice(0, batchSize).map((item) => item.sp);
+
+  if (!groupByAdaptivePhase) {
+    return selected;
+  }
+
+  // Group the selected batch cleanly into 3 consecutive phases (Test -> Flashcard -> Escribir)
+  // while keeping specimens randomly interleaved within each phase.
+  return selected
+    .map((sp) => ({
+      sp,
+      phase: getAdaptivePhaseForBox(leitner[sp.id]?.box),
+      jitter: Math.random(),
+    }))
+    .sort((a, b) => (a.phase !== b.phase ? a.phase - b.phase : a.jitter - b.jitter))
+    .map((item) => item.sp);
 }

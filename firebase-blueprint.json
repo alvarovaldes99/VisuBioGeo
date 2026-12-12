@@ -29,6 +29,37 @@
           "type": "array",
           "description": "Lista acotada (máximo 500) de URLs de fotografías descartadas por el usuario."
         },
+        "dailyNewGoal": {
+          "type": "number",
+          "description": "Meta diaria de especies nuevas (5, 10, 15 o 20)."
+        },
+        "planNoteFilter": {
+          "type": "string",
+          "description": "Fuente de apuntes activa en el programa diario ('all' por defecto).",
+          "maxLength": 64
+        },
+        "planBlocks": {
+          "type": "array",
+          "description": "Bloques incluidos en el programa diario del usuario (máximo 9)."
+        },
+        "activeUnitKey": {
+          "type": "string",
+          "description": "Clave de subcategoría activa en el plan diario (bloque::subcategoría o vacío).",
+          "maxLength": 160
+        },
+        "dailyNewDate": {
+          "type": "string",
+          "description": "Fecha local YYYY-MM-DD del contador diario de nuevas especies.",
+          "maxLength": 10
+        },
+        "dailyNewCount": {
+          "type": "number",
+          "description": "Número de especies nuevas introducidas hoy (0 a 500)."
+        },
+        "guideSeenVersion": {
+          "type": "number",
+          "description": "Versión de la guía visual de bienvenida ya vista por el usuario."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

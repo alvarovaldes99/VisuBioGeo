@@ -1,0 +1,373 @@
+import {
+  ALL_BLOCKS,
+  DailyNewGoal,
+  ExamSessionSummary,
+  LeitnerRecord,
+  matchesNoteFilter,
+  Specimen,
+  SpecimenBlock,
+  StudyPlanPrefs,
+} from '../types/visu';
+import { isSpecimenDueOrFailed, isSpecimenFailed, isSpecimenNew } from './leitnerService';
+
+export const CURRENT_GUIDE_VERSION = 1;
+
+export const DAILY_NEW_GOAL_OPTIONS: DailyNewGoal[] = [5, 10, 15, 20];
+
+export function getLocalDateKey(now = Date.now()): string {
+  const d = new Date(now);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getStartOfLocalDayMs(now = Date.now()): number {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+export function createDefaultStudyPlanPrefs(): StudyPlanPrefs {
+  return {
+    dailyNewGoal: 10,
+    planNoteFilter: 'all',
+    planBlocks: [...ALL_BLOCKS],
+    activeUnitKey: null,
+    dailyNewDate: '',
+    dailyNewCount: 0,
+    guideSeenVersion: 0,
+  };
+}
+
+export function normalizeStudyPlanPrefs(raw: unknown): StudyPlanPrefs {
+  const fallback = createDefaultStudyPlanPrefs();
+  if (!raw || typeof raw !== 'object') return fallback;
+  const obj = raw as Record<string, unknown>;
+
+  const rawGoal = Number(obj.dailyNewGoal);
+  const dailyNewGoal: DailyNewGoal = DAILY_NEW_GOAL_OPTIONS.includes(rawGoal as DailyNewGoal)
+    ? (rawGoal as DailyNewGoal)
+    : fallback.dailyNewGoal;
+
+  const planNoteFilter =
+    typeof obj.planNoteFilter === 'string' && obj.planNoteFilter.trim().length > 0
+      ? obj.planNoteFilter.trim().slice(0, 64)
+      : 'all';
+
+  const rawBlocks = Array.isArray(obj.planBlocks)
+    ? Array.from(
+        new Set(
+          obj.planBlocks.filter((b): b is SpecimenBlock => ALL_BLOCKS.includes(b as SpecimenBlock))
+        )
+      )
+    : [];
+  const planBlocks = rawBlocks.length > 0 ? rawBlocks : [...ALL_BLOCKS];
+
+  const activeUnitKey =
+    typeof obj.activeUnitKey === 'string' && obj.activeUnitKey.trim().length > 0
+      ? obj.activeUnitKey.trim().slice(0, 160)
+      : null;
+
+  const dailyNewDate =
+    typeof obj.dailyNewDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.dailyNewDate)
+      ? obj.dailyNewDate
+      : '';
+
+  const dailyNewCount =
+    typeof obj.dailyNewCount === 'number' && Number.isFinite(obj.dailyNewCount)
+      ? Math.max(0, Math.min(500, Math.round(obj.dailyNewCount)))
+      : 0;
+
+  const guideSeenVersion =
+    typeof obj.guideSeenVersion === 'number' && Number.isFinite(obj.guideSeenVersion)
+      ? Math.max(0, Math.min(100, Math.round(obj.guideSeenVersion)))
+      : 0;
+
+  return {
+    dailyNewGoal,
+    planNoteFilter,
+    planBlocks,
+    activeUnitKey,
+    dailyNewDate,
+    dailyNewCount,
+    guideSeenVersion,
+  };
+}
+
+export function makeUnitKey(bloque: SpecimenBlock, subcategoria: string): string {
+  const cleanSub = (subcategoria || 'General').trim() || 'General';
+  return `${bloque}::${cleanSub}`;
+}
+
+export function parseUnitKey(
+  key: string | null
+): { bloque: SpecimenBlock; subcategoria: string } | null {
+  if (!key) return null;
+  const idx = key.indexOf('::');
+  if (idx <= 0) return null;
+  const bloque = key.slice(0, idx) as SpecimenBlock;
+  const subcategoria = key.slice(idx + 2);
+  if (!ALL_BLOCKS.includes(bloque) || !subcategoria) return null;
+  return { bloque, subcategoria };
+}
+
+export type LiveUnitStatus = 'unstarted' | 'in_progress' | 'new_additions' | 'up_to_date';
+
+export interface LiveStudyUnit {
+  key: string;
+  bloque: SpecimenBlock;
+  subcategoria: string;
+  total: number;
+  seenCount: number;
+  unseenCount: number;
+  dueTodayCount: number;
+  failedCount: number;
+  masteredCount: number;
+  status: LiveUnitStatus;
+  hasNewAdditions: boolean;
+  unseenSpecimens: Specimen[];
+  dueSpecimens: Specimen[];
+}
+
+export interface LiveBlockSummary {
+  bloque: SpecimenBlock;
+  total: number;
+  seenCount: number;
+  unseenCount: number;
+  dueTodayCount: number;
+  masteredCount: number;
+  newAdditionsCount: number;
+  units: LiveStudyUnit[];
+}
+
+export interface StudyPlanSnapshot {
+  scopedCatalog: Specimen[];
+  dueTodaySpecimens: Specimen[];
+  failedSpecimens: Specimen[];
+  unseenSpecimens: Specimen[];
+  totalCount: number;
+  seenTotal: number;
+  masteredTotal: number;
+  reviewedTodayCount: number;
+  newIntroducedToday: number;
+  remainingNewGoalToday: number;
+  units: LiveStudyUnit[];
+  blocks: LiveBlockSummary[];
+  activeUnit: LiveStudyUnit | null;
+  unitsWithNewAdditions: LiveStudyUnit[];
+  daysSinceLastExam: number | null;
+}
+
+/**
+ * Dynamically computes the entire daily study plan and live subcategory roadmap
+ * directly from the current catalog + Leitner state so future catalog additions
+ * (even inside previously studied subcategories) resurface automatically.
+ */
+export function computeStudyPlanSnapshot(
+  catalog: Specimen[],
+  leitner: Record<string, LeitnerRecord>,
+  examHistory: ExamSessionSummary[],
+  prefs: StudyPlanPrefs,
+  now = Date.now()
+): StudyPlanSnapshot {
+  const activeBlockSet = new Set(prefs.planBlocks.length > 0 ? prefs.planBlocks : ALL_BLOCKS);
+  const scopedCatalog = catalog.filter(
+    (sp) => matchesNoteFilter(sp, prefs.planNoteFilter) && activeBlockSet.has(sp.bloque)
+  );
+
+  const startOfToday = getStartOfLocalDayMs(now);
+  const todayKey = getLocalDateKey(now);
+
+  const dueTodaySpecimens: Specimen[] = [];
+  const failedSpecimens: Specimen[] = [];
+  const unseenSpecimens: Specimen[] = [];
+
+  let seenTotal = 0;
+  let masteredTotal = 0;
+  let reviewedTodayCount = 0;
+
+  const unitBuckets = new Map<
+    string,
+    { bloque: SpecimenBlock; subcategoria: string; specimens: Specimen[] }
+  >();
+
+  for (const sp of scopedCatalog) {
+    const rec = leitner[sp.id];
+    const isNew = isSpecimenNew(rec);
+
+    if (isNew) {
+      unseenSpecimens.push(sp);
+    } else {
+      seenTotal += 1;
+      if (rec && rec.box >= 4) masteredTotal += 1;
+      if (rec && rec.lastReviewedAt >= startOfToday) reviewedTodayCount += 1;
+      if (isSpecimenDueOrFailed(rec, now)) dueTodaySpecimens.push(sp);
+      if (isSpecimenFailed(rec)) failedSpecimens.push(sp);
+    }
+
+    const sub = (sp.subcategoria || 'General').trim() || 'General';
+    const key = makeUnitKey(sp.bloque, sub);
+    const existing = unitBuckets.get(key);
+    if (existing) {
+      existing.specimens.push(sp);
+    } else {
+      unitBuckets.set(key, { bloque: sp.bloque, subcategoria: sub, specimens: [sp] });
+    }
+  }
+
+  const units: LiveStudyUnit[] = [];
+  const unitsByBlock = new Map<SpecimenBlock, LiveStudyUnit[]>();
+
+  for (const [key, bucket] of unitBuckets.entries()) {
+    const unseenList: Specimen[] = [];
+    const dueList: Specimen[] = [];
+    let seenCount = 0;
+    let failedCount = 0;
+    let masteredCount = 0;
+
+    for (const sp of bucket.specimens) {
+      const rec = leitner[sp.id];
+      if (isSpecimenNew(rec)) {
+        unseenList.push(sp);
+      } else {
+        seenCount += 1;
+        if (rec && rec.box >= 4) masteredCount += 1;
+        if (isSpecimenDueOrFailed(rec, now)) dueList.push(sp);
+        if (isSpecimenFailed(rec)) failedCount += 1;
+      }
+    }
+
+    const total = bucket.specimens.length;
+    const unseenCount = unseenList.length;
+
+    // Detect newly added species into a unit the user already worked on:
+    // - Either an unseen specimen is custom/CSV-imported while this unit already has studied cards,
+    // - Or the user already covered most of the unit (>= 60% & at least 2 cards) and new species appeared.
+    const hasCustomUnseenInWorkedUnit =
+      seenCount > 0 && unseenList.some((sp) => Boolean(sp.isCustom));
+    const hasHighCoverageWithNewItems =
+      seenCount >= 2 && unseenCount > 0 && seenCount / total >= 0.6;
+    const hasNewAdditions = hasCustomUnseenInWorkedUnit || hasHighCoverageWithNewItems;
+
+    let status: LiveUnitStatus = 'unstarted';
+    if (unseenCount === 0) {
+      status = 'up_to_date';
+    } else if (hasNewAdditions) {
+      status = 'new_additions';
+    } else if (seenCount > 0) {
+      status = 'in_progress';
+    }
+
+    const unit: LiveStudyUnit = {
+      key,
+      bloque: bucket.bloque,
+      subcategoria: bucket.subcategoria,
+      total,
+      seenCount,
+      unseenCount,
+      dueTodayCount: dueList.length,
+      failedCount,
+      masteredCount,
+      status,
+      hasNewAdditions,
+      unseenSpecimens: unseenList,
+      dueSpecimens: dueList,
+    };
+    units.push(unit);
+
+    const list = unitsByBlock.get(bucket.bloque);
+    if (list) list.push(unit);
+    else unitsByBlock.set(bucket.bloque, [unit]);
+  }
+
+  // Order blocks according to official ALL_BLOCKS order and units alphabetically within block
+  const blocks: LiveBlockSummary[] = [];
+  for (const bloque of ALL_BLOCKS) {
+    const blkUnits = unitsByBlock.get(bloque);
+    if (!blkUnits || blkUnits.length === 0) continue;
+    blkUnits.sort((a, b) => a.subcategoria.localeCompare(b.subcategoria, 'es'));
+
+    let total = 0;
+    let seenCount = 0;
+    let unseenCount = 0;
+    let dueTodayCount = 0;
+    let masteredCount = 0;
+    let newAdditionsCount = 0;
+
+    for (const u of blkUnits) {
+      total += u.total;
+      seenCount += u.seenCount;
+      unseenCount += u.unseenCount;
+      dueTodayCount += u.dueTodayCount;
+      masteredCount += u.masteredCount;
+      if (u.hasNewAdditions) newAdditionsCount += u.unseenCount;
+    }
+
+    blocks.push({
+      bloque,
+      total,
+      seenCount,
+      unseenCount,
+      dueTodayCount,
+      masteredCount,
+      newAdditionsCount,
+      units: blkUnits,
+    });
+  }
+
+  // Sort global unit list to follow official block order
+  const orderedUnits = blocks.flatMap((b) => b.units);
+  const unitsWithNewAdditions = orderedUnits.filter((u) => u.hasNewAdditions);
+
+  // Pick active focus unit:
+  // 1. User's explicitly selected unit if still present in scoped catalog and has unseen cards
+  // 2. Otherwise prioritize units with newly added species (so catalog expansions never get missed)
+  // 3. Otherwise prioritize units already in progress
+  // 4. Otherwise first unstarted unit
+  // 5. Fallback: user's selected unit even if up_to_date, or first unit
+  const explicitUnit = prefs.activeUnitKey
+    ? orderedUnits.find((u) => u.key === prefs.activeUnitKey) ?? null
+    : null;
+
+  let activeUnit: LiveStudyUnit | null = null;
+  if (explicitUnit && explicitUnit.unseenCount > 0) {
+    activeUnit = explicitUnit;
+  } else if (unitsWithNewAdditions.length > 0) {
+    activeUnit = unitsWithNewAdditions[0];
+  } else {
+    activeUnit =
+      orderedUnits.find((u) => u.status === 'in_progress') ??
+      orderedUnits.find((u) => u.unseenCount > 0) ??
+      explicitUnit ??
+      orderedUnits[0] ??
+      null;
+  }
+
+  const newIntroducedToday = prefs.dailyNewDate === todayKey ? prefs.dailyNewCount : 0;
+  const remainingNewGoalToday = Math.max(0, prefs.dailyNewGoal - newIntroducedToday);
+
+  let daysSinceLastExam: number | null = null;
+  if (examHistory.length > 0 && examHistory[0].date > 0) {
+    const diffMs = Math.max(0, now - examHistory[0].date);
+    daysSinceLastExam = Math.floor(diffMs / (24 * 60 * 60 * 1000));
+  }
+
+  return {
+    scopedCatalog,
+    dueTodaySpecimens,
+    failedSpecimens,
+    unseenSpecimens,
+    totalCount: scopedCatalog.length,
+    seenTotal,
+    masteredTotal,
+    reviewedTodayCount,
+    newIntroducedToday,
+    remainingNewGoalToday,
+    units: orderedUnits,
+    blocks,
+    activeUnit,
+    unitsWithNewAdditions,
+    daysSinceLastExam,
+  };
+}

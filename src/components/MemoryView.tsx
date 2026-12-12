@@ -1,6 +1,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
+  BookOpen,
   Check,
   CheckCircle2,
   Eye,
@@ -9,6 +11,8 @@ import {
   ListChecks,
   PenLine,
   RotateCcw,
+  Sparkles,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -20,15 +24,19 @@ import {
 } from '../services/gradingService';
 import { prefetchSpecimens } from '../services/imageService';
 import {
+  AdaptivePhase,
   buildStudyQueue,
+  getAdaptivePhaseForBox,
   isSpecimenDueOrFailed,
   isSpecimenFailed,
+  isSpecimenNew,
   LEITNER_BOX_LABELS,
   LEITNER_MAX_BOX_BY_MODE,
 } from '../services/leitnerService';
 import {
   ALL_BLOCKS,
   ANATOMY_BLOCKS,
+  BatchSizeOption,
   BIO_BLOCKS,
   BLOCK_LABELS,
   BLOCK_SINGULAR,
@@ -39,15 +47,37 @@ import {
   LeitnerBox,
   LeitnerRecord,
   matchesNoteFilter,
+  MemoryLaunchRequest,
+  MemoryQueueFilter,
   NoteFilterValue,
   Specimen,
   SpecimenBlock,
   StudyGrade,
 } from '../types/visu';
+import { BatchStudyStage } from './BatchStudyStage';
 import { SpecimenPhotoStage } from './SpecimenPhotoStage';
 
 type MemoryStudyMode = 'flashcard' | 'quiz' | 'write';
 type WriteScope = 'full' | 'nameOnly';
+
+interface StudyQueueItem {
+  specimen: Specimen;
+  isRetry: boolean;
+  phaseBox: LeitnerBox;
+}
+
+const ADAPTIVE_PHASE_META: Record<
+  AdaptivePhase,
+  { mode: MemoryStudyMode; title: string; boxHint: string }
+> = {
+  1: { mode: 'quiz', title: 'Fase 1 · Test (4 opciones)', boxHint: 'Caja 1 → sube a Caja 2' },
+  2: { mode: 'flashcard', title: 'Fase 2 · Flashcard', boxHint: 'Caja 2 → sube a Caja 3' },
+  3: {
+    mode: 'write',
+    title: 'Fase 3 · Escribir completo',
+    boxHint: 'Cajas 3–5 → consolida nivel examen',
+  },
+};
 
 interface MemoryViewProps {
   catalog: Specimen[];
@@ -55,8 +85,9 @@ interface MemoryViewProps {
   discardedPhotos: Set<string>;
   onDiscardPhoto: (url: string) => void;
   onGrade: (specimenId: string, grade: StudyGrade, maxBox?: LeitnerBox) => void;
-  initialOnlyFailed?: boolean;
-  onConsumeInitialFilter?: () => void;
+  launchRequest?: MemoryLaunchRequest | null;
+  onConsumeLaunchRequest?: () => void;
+  onBackToToday?: () => void;
 }
 
 function createEmptyWriteAnswer(specimenId: string): ExamAnswer {
@@ -134,18 +165,28 @@ export function MemoryView({
   discardedPhotos,
   onDiscardPhoto,
   onGrade,
-  initialOnlyFailed = false,
-  onConsumeInitialFilter,
+  launchRequest = null,
+  onConsumeLaunchRequest,
+  onBackToToday,
 }: MemoryViewProps) {
   const [noteFilter, setNoteFilter] = useState<NoteFilterValue>('all');
   const [selectedBlocks, setSelectedBlocks] = useState<SpecimenBlock[]>([...ALL_BLOCKS]);
-  const [filterMode, setFilterMode] = useState<'all' | 'due' | 'failed'>(
-    initialOnlyFailed ? 'failed' : 'all'
-  );
-  const [studyMode, setStudyMode] = useState<MemoryStudyMode>('flashcard');
-  const [writeScope, setWriteScope] = useState<WriteScope>('full');
+  const [subcategoryFilter, setSubcategoryFilter] = useState<string>('all');
+  const [filterMode, setFilterMode] = useState<MemoryQueueFilter>('due');
+  const [batchSize, setBatchSize] = useState<BatchSizeOption>('all');
+  const [adaptiveMode, setAdaptiveMode] = useState<boolean>(true);
+  const [manualStudyMode, setManualStudyMode] = useState<MemoryStudyMode>('flashcard');
+  const [manualWriteScope, setManualWriteScope] = useState<WriteScope>('full');
 
-  const [queue, setQueue] = useState<Specimen[]>([]);
+  // Guided 2-step batch state (Visual Study -> Exact Batch Practice)
+  const [visualPreviewSpecimens, setVisualPreviewSpecimens] = useState<Specimen[] | null>(null);
+  const [lockedBatchSpecimens, setLockedBatchSpecimens] = useState<Specimen[] | null>(null);
+  const [lockedBatchLabel, setLockedBatchLabel] = useState<string | null>(null);
+
+  const [queueItems, setQueueItems] = useState<StudyQueueItem[]>([]);
+  const [initialUniqueCount, setInitialUniqueCount] = useState(0);
+  const [masteredIds, setMasteredIds] = useState<Set<string>>(() => new Set());
+  const [failedInSessionIds, setFailedInSessionIds] = useState<Set<string>>(() => new Set());
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
@@ -155,6 +196,7 @@ export function MemoryView({
   const [sessionId, setSessionId] = useState(1);
 
   const primaryInputRef = useRef<HTMLInputElement | null>(null);
+  const initializedRef = useRef(false);
 
   const noteSources = useMemo(() => getAvailableNoteSources(catalog), [catalog]);
 
@@ -163,16 +205,39 @@ export function MemoryView({
     [catalog, noteFilter]
   );
 
-  const filteredPool = useMemo(() => {
-    const byBlock = noteScopedCatalog.filter((sp) => selectedBlocks.includes(sp.bloque));
-    if (filterMode === 'failed') {
-      return byBlock.filter((sp) => isSpecimenFailed(leitner[sp.id]));
+  const availableSubcategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const sp of noteScopedCatalog) {
+      if (!selectedBlocks.includes(sp.bloque)) continue;
+      const sub = (sp.subcategoria || 'General').trim() || 'General';
+      counts.set(sub, (counts.get(sub) ?? 0) + 1);
     }
-    if (filterMode === 'due') {
-      return byBlock.filter((sp) => !leitner[sp.id] || isSpecimenDueOrFailed(leitner[sp.id]));
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [noteScopedCatalog, selectedBlocks]);
+
+  const scopedForCounts = useMemo(() => {
+    return noteScopedCatalog.filter((sp) => {
+      if (!selectedBlocks.includes(sp.bloque)) return false;
+      if (subcategoryFilter !== 'all' && sp.subcategoria !== subcategoryFilter) return false;
+      return true;
+    });
+  }, [noteScopedCatalog, selectedBlocks, subcategoryFilter]);
+
+  const queueCounts = useMemo(() => {
+    const now = Date.now();
+    let due = 0;
+    let unseen = 0;
+    let failed = 0;
+    for (const sp of scopedForCounts) {
+      const rec = leitner[sp.id];
+      if (isSpecimenNew(rec)) unseen += 1;
+      if (isSpecimenDueOrFailed(rec, now)) due += 1;
+      if (isSpecimenFailed(rec)) failed += 1;
     }
-    return byBlock;
-  }, [noteScopedCatalog, selectedBlocks, filterMode, leitner]);
+    return { due, unseen, failed, all: scopedForCounts.length };
+  }, [scopedForCounts, leitner]);
 
   const resetCardState = useCallback((nextSpecimenId = '') => {
     setRevealed(false);
@@ -181,36 +246,174 @@ export function MemoryView({
     setWriteResult(null);
   }, []);
 
-  const startSession = useCallback(
-    (blocks: SpecimenBlock[], mode: 'all' | 'due' | 'failed', notes: NoteFilterValue = noteFilter) => {
-      const byBlock = catalog.filter(
-        (sp) => matchesNoteFilter(sp, notes) && blocks.includes(sp.bloque)
-      );
-      const built = buildStudyQueue(byBlock, leitner, mode === 'due', mode === 'failed');
-      setQueue(built);
+  const toQueueItems = useCallback(
+    (specimens: Specimen[]): StudyQueueItem[] =>
+      specimens.map((sp) => ({
+        specimen: sp,
+        isRetry: false,
+        phaseBox: leitner[sp.id]?.box ?? 1,
+      })),
+    [leitner]
+  );
+
+  const startLockedPractice = useCallback(
+    (specimens: Specimen[], label: string | null) => {
+      const shuffled = [...specimens].sort(() => Math.random() - 0.5);
+      const items: StudyQueueItem[] = shuffled.map((sp) => ({
+        specimen: sp,
+        isRetry: false,
+        phaseBox: leitner[sp.id]?.box ?? 1,
+      }));
+      setVisualPreviewSpecimens(null);
+      setLockedBatchSpecimens(specimens);
+      setLockedBatchLabel(label);
+      setQueueItems(items);
+      setInitialUniqueCount(items.length);
+      setMasteredIds(new Set());
+      setFailedInSessionIds(new Set());
       setIndex(0);
-      resetCardState(built[0]?.id ?? '');
+      resetCardState(items[0]?.specimen.id ?? '');
       setSessionStats({ easy: 0, doubt: 0, fail: 0 });
       setSessionId((s) => s + 1);
     },
-    [catalog, leitner, noteFilter, resetCardState]
+    [leitner, resetCardState]
   );
 
-  // Initialize queue on mount or when coming from "Repasar solo los fallos"
+  const startSession = useCallback(
+    (
+      blocks: SpecimenBlock[],
+      mode: MemoryQueueFilter,
+      notes: NoteFilterValue = noteFilter,
+      subcat: string = subcategoryFilter,
+      size: BatchSizeOption = batchSize,
+      shuffleNew = false,
+      useAdaptive: boolean = adaptiveMode
+    ) => {
+      setVisualPreviewSpecimens(null);
+      setLockedBatchSpecimens(null);
+      setLockedBatchLabel(null);
+      const pool = catalog.filter((sp) => {
+        if (!matchesNoteFilter(sp, notes)) return false;
+        if (!blocks.includes(sp.bloque)) return false;
+        if (subcat !== 'all' && sp.subcategoria !== subcat) return false;
+        return true;
+      });
+      const built = buildStudyQueue(
+        pool,
+        leitner,
+        mode,
+        size,
+        shuffleNew,
+        useAdaptive && mode !== 'new'
+      );
+      const items = toQueueItems(built);
+      setQueueItems(items);
+      setInitialUniqueCount(items.length);
+      setMasteredIds(new Set());
+      setFailedInSessionIds(new Set());
+      setIndex(0);
+      resetCardState(items[0]?.specimen.id ?? '');
+      setSessionStats({ easy: 0, doubt: 0, fail: 0 });
+      setSessionId((s) => s + 1);
+    },
+    [catalog, leitner, noteFilter, subcategoryFilter, batchSize, adaptiveMode, toQueueItems, resetCardState]
+  );
+
+  // Consume external launch requests from Hoy / Simulacro / Estadísticas
   useEffect(() => {
-    if (initialOnlyFailed) {
-      setNoteFilter('all');
-      setFilterMode('failed');
-      setSelectedBlocks([...ALL_BLOCKS]);
-      startSession([...ALL_BLOCKS], 'failed', 'all');
-      onConsumeInitialFilter?.();
-    } else if (queue.length === 0 && catalog.length > 0) {
-      startSession(selectedBlocks, filterMode, noteFilter);
+    if (launchRequest) {
+      initializedRef.current = true;
+      const nextBlocks =
+        launchRequest.blocks.length > 0 ? launchRequest.blocks : [...ALL_BLOCKS];
+      const nextAdaptive =
+        launchRequest.adaptiveMode !== undefined
+          ? launchRequest.adaptiveMode
+          : launchRequest.queueFilter === 'due' && !launchRequest.lockedSpecimenIds;
+
+      setNoteFilter(launchRequest.noteFilter);
+      setSelectedBlocks(nextBlocks);
+      setSubcategoryFilter(launchRequest.subcategory);
+      setFilterMode(launchRequest.queueFilter);
+      setBatchSize(launchRequest.batchSize);
+      setAdaptiveMode(nextAdaptive);
+      if (launchRequest.preferredStudyMode) {
+        setManualStudyMode(launchRequest.preferredStudyMode);
+      }
+
+      if (launchRequest.lockedSpecimenIds && launchRequest.lockedSpecimenIds.length > 0) {
+        const byId = new Map(catalog.map((sp) => [sp.id, sp]));
+        const resolved = launchRequest.lockedSpecimenIds
+          .map((id) => byId.get(id))
+          .filter((sp): sp is Specimen => Boolean(sp));
+
+        if (resolved.length > 0) {
+          const label =
+            launchRequest.lockedBatchLabel ??
+            (launchRequest.subcategory !== 'all'
+              ? launchRequest.subcategory
+              : 'Tanda seleccionada');
+
+          if (launchRequest.startInVisualPreview) {
+            setLockedBatchSpecimens(resolved);
+            setLockedBatchLabel(label);
+            setVisualPreviewSpecimens(resolved);
+            setQueueItems([]);
+            setInitialUniqueCount(resolved.length);
+            setMasteredIds(new Set());
+            setFailedInSessionIds(new Set());
+            setIndex(0);
+            resetCardState('');
+          } else {
+            startLockedPractice(resolved, label);
+          }
+          onConsumeLaunchRequest?.();
+          return;
+        }
+      }
+
+      startSession(
+        nextBlocks,
+        launchRequest.queueFilter,
+        launchRequest.noteFilter,
+        launchRequest.subcategory,
+        launchRequest.batchSize,
+        false,
+        nextAdaptive
+      );
+      onConsumeLaunchRequest?.();
+      return;
+    }
+
+    if (!initializedRef.current && catalog.length > 0) {
+      initializedRef.current = true;
+      const now = Date.now();
+      const hasDue = catalog.some((sp) => isSpecimenDueOrFailed(leitner[sp.id], now));
+      const initialMode: MemoryQueueFilter = hasDue ? 'due' : 'new';
+      const initialBatch: BatchSizeOption = hasDue ? 'all' : 10;
+      const initialAdaptive = hasDue;
+      setFilterMode(initialMode);
+      setBatchSize(initialBatch);
+      setAdaptiveMode(initialAdaptive);
+      if (!hasDue) setManualStudyMode('quiz');
+      startSession([...ALL_BLOCKS], initialMode, 'all', 'all', initialBatch, false, initialAdaptive);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialOnlyFailed]);
+  }, [launchRequest?.nonce]);
 
-  const currentSpecimen = queue[index] ?? null;
+  const currentItem = queueItems[index] ?? null;
+  const currentSpecimen = currentItem?.specimen ?? null;
+  const currentAdaptivePhase: AdaptivePhase = getAdaptivePhaseForBox(currentItem?.phaseBox);
+
+  // Derived active mode & write scope (automatically driven by box when Adaptive Mode is ON)
+  const studyMode: MemoryStudyMode =
+    adaptiveMode && currentItem
+      ? ADAPTIVE_PHASE_META[currentAdaptivePhase].mode
+      : manualStudyMode;
+
+  const writeScope: WriteScope = adaptiveMode ? 'full' : manualWriteScope;
+
+  const retryLoopEnabled =
+    Boolean(lockedBatchSpecimens) || filterMode === 'due' || filterMode === 'new';
 
   // Deterministic 4-option choices per card (prefer active note pool when rich enough)
   const quizOptions = useMemo(() => {
@@ -226,17 +429,17 @@ export function MemoryView({
 
   // Focus first text input cleanly when entering a new unrevealed card in write mode
   useEffect(() => {
-    if (studyMode === 'write' && currentSpecimen && !revealed) {
+    if (studyMode === 'write' && currentSpecimen && !revealed && !visualPreviewSpecimens) {
       primaryInputRef.current?.focus();
     }
-  }, [studyMode, currentSpecimen, revealed, writeScope]);
+  }, [studyMode, currentSpecimen, revealed, writeScope, visualPreviewSpecimens]);
 
   // Prefetch next 2 specimens in queue for instant transitions
   useEffect(() => {
-    if (queue.length > index + 1) {
-      prefetchSpecimens(queue.slice(index + 1, index + 3));
+    if (!visualPreviewSpecimens && queueItems.length > index + 1) {
+      prefetchSpecimens(queueItems.slice(index + 1, index + 3).map((item) => item.specimen));
     }
-  }, [queue, index]);
+  }, [queueItems, index, visualPreviewSpecimens]);
 
   const handleToggleBlock = (blk: SpecimenBlock) => {
     const next = selectedBlocks.includes(blk)
@@ -245,22 +448,74 @@ export function MemoryView({
         : selectedBlocks
       : [...selectedBlocks, blk];
     setSelectedBlocks(next);
-    startSession(next, filterMode, noteFilter);
+    setSubcategoryFilter('all');
+    startSession(next, filterMode, noteFilter, 'all', batchSize, false, adaptiveMode);
   };
 
-  const handleChangeFilter = (mode: 'all' | 'due' | 'failed') => {
+  const handleChangeFilter = (mode: MemoryQueueFilter) => {
     setFilterMode(mode);
-    startSession(selectedBlocks, mode, noteFilter);
+    const nextBatch: BatchSizeOption = mode === 'new' && batchSize === 'all' ? 10 : batchSize;
+    const nextAdaptive = mode === 'due' ? true : mode === 'new' ? false : adaptiveMode;
+    setBatchSize(nextBatch);
+    setAdaptiveMode(nextAdaptive);
+    if (mode === 'new') setManualStudyMode('quiz');
+    startSession(selectedBlocks, mode, noteFilter, subcategoryFilter, nextBatch, false, nextAdaptive);
   };
 
   const handleChangeNoteFilter = (nextNote: NoteFilterValue) => {
     setNoteFilter(nextNote);
-    startSession(selectedBlocks, filterMode, nextNote);
+    setSubcategoryFilter('all');
+    startSession(selectedBlocks, filterMode, nextNote, 'all', batchSize, false, adaptiveMode);
+  };
+
+  const handleChangeSubcategory = (nextSub: string) => {
+    setSubcategoryFilter(nextSub);
+    startSession(selectedBlocks, filterMode, noteFilter, nextSub, batchSize, false, adaptiveMode);
+  };
+
+  const handleChangeBatchSize = (nextSize: BatchSizeOption) => {
+    setBatchSize(nextSize);
+    startSession(selectedBlocks, filterMode, noteFilter, subcategoryFilter, nextSize, false, adaptiveMode);
+  };
+
+  const handleToggleAdaptiveMode = () => {
+    const nextAdaptive = !adaptiveMode;
+    setAdaptiveMode(nextAdaptive);
+    resetCardState(currentSpecimen?.id ?? '');
+    // Re-group remaining unreviewed cards cleanly into phases when turning Adaptive Mode ON
+    if (nextAdaptive && queueItems.length > index) {
+      setQueueItems((prev) => {
+        const done = prev.slice(0, index);
+        const remaining = [...prev.slice(index)].sort((a, b) => {
+          const pa = getAdaptivePhaseForBox(a.phaseBox);
+          const pb = getAdaptivePhaseForBox(b.phaseBox);
+          return pa - pb;
+        });
+        return [...done, ...remaining];
+      });
+    }
+  };
+
+  const handleOpenPreviewForCurrentQueue = () => {
+    const source =
+      lockedBatchSpecimens ??
+      Array.from(new Map(queueItems.map((item) => [item.specimen.id, item.specimen])).values());
+    if (source.length === 0) return;
+    const label =
+      lockedBatchLabel ??
+      (subcategoryFilter !== 'all'
+        ? subcategoryFilter
+        : filterMode === 'new'
+          ? 'Tanda de especies nuevas'
+          : 'Tanda actual');
+    setLockedBatchSpecimens(source);
+    setLockedBatchLabel(label);
+    setVisualPreviewSpecimens(source);
   };
 
   const handleChangeStudyMode = (nextMode: MemoryStudyMode) => {
-    if (nextMode === studyMode) return;
-    setStudyMode(nextMode);
+    setAdaptiveMode(false);
+    setManualStudyMode(nextMode);
     resetCardState(currentSpecimen?.id ?? '');
   };
 
@@ -321,27 +576,60 @@ export function MemoryView({
       GEO_BLOCKS.includes(currentSpecimen.bloque)
   );
 
-  const modeMaxBox: LeitnerBox = isGeoWriteNameOnly
+  const baseModeMaxBox: LeitnerBox = isGeoWriteNameOnly
     ? LEITNER_MAX_BOX_BY_MODE.writeNameOnlyGeo
     : LEITNER_MAX_BOX_BY_MODE[studyMode];
 
+  const isRetryCappedToBox2 = Boolean(
+    currentItem && (currentItem.isRetry || failedInSessionIds.has(currentItem.specimen.id))
+  );
+
+  const modeMaxBox: LeitnerBox = isRetryCappedToBox2
+    ? (Math.min(baseModeMaxBox, 2) as LeitnerBox)
+    : baseModeMaxBox;
+
   const handleRate = useCallback(
     (grade: StudyGrade) => {
-      if (!currentSpecimen) return;
+      if (!currentItem || !currentSpecimen) return;
       onGrade(currentSpecimen.id, grade, modeMaxBox);
       setSessionStats((prev) => ({
         ...prev,
         [grade]: prev[grade] + 1,
       }));
+
+      let updatedQueue = queueItems;
+      if (grade === 'easy') {
+        setMasteredIds((prev) => {
+          const next = new Set(prev);
+          next.add(currentSpecimen.id);
+          return next;
+        });
+      } else if (retryLoopEnabled) {
+        setFailedInSessionIds((prev) => {
+          const next = new Set(prev);
+          next.add(currentSpecimen.id);
+          return next;
+        });
+        // Append retry to the end of the session (fresh photo via unique index in appearanceKey)
+        const retryItem: StudyQueueItem = {
+          specimen: currentSpecimen,
+          isRetry: true,
+          phaseBox: currentItem.phaseBox,
+        };
+        updatedQueue = [...queueItems, retryItem];
+        setQueueItems(updatedQueue);
+      }
+
       const nextIndex = index + 1;
       setIndex(nextIndex);
-      resetCardState(queue[nextIndex]?.id ?? '');
+      resetCardState(updatedQueue[nextIndex]?.specimen.id ?? '');
     },
-    [currentSpecimen, onGrade, modeMaxBox, index, queue, resetCardState]
+    [currentItem, currentSpecimen, onGrade, modeMaxBox, queueItems, retryLoopEnabled, index, resetCardState]
   );
 
-  // Adaptive keyboard shortcuts across all 3 modes
+  // Adaptive keyboard shortcuts across all 3 modes (disabled while in visual preview)
   useEffect(() => {
+    if (visualPreviewSpecimens) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
@@ -366,10 +654,19 @@ export function MemoryView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currentSpecimen, revealed, studyMode, quizOptions, handleSelectQuizOption, handleRate]);
+  }, [
+    visualPreviewSpecimens,
+    currentSpecimen,
+    revealed,
+    studyMode,
+    quizOptions,
+    handleSelectQuizOption,
+    handleRate,
+  ]);
 
-  const isSessionDone = queue.length > 0 && index >= queue.length;
+  const isSessionDone = queueItems.length > 0 && index >= queueItems.length;
   const currentRecord = currentSpecimen ? leitner[currentSpecimen.id] : undefined;
+  const remainingRetriesCount = Math.max(0, queueItems.length - initialUniqueCount);
 
   const suggestedGrade: StudyGrade | null = useMemo(() => {
     if (!revealed || !currentSpecimen) return null;
@@ -398,14 +695,82 @@ export function MemoryView({
     }));
   };
 
+  // Step A: Visual Preview Stage before active recall practice
+  if (visualPreviewSpecimens && visualPreviewSpecimens.length > 0) {
+    return (
+      <BatchStudyStage
+        specimens={visualPreviewSpecimens}
+        batchLabel={lockedBatchLabel ?? 'Tanda nueva'}
+        discardedPhotos={discardedPhotos}
+        onDiscardPhoto={onDiscardPhoto}
+        onStartPractice={() => startLockedPractice(visualPreviewSpecimens, lockedBatchLabel)}
+        onBackToToday={() => {
+          setVisualPreviewSpecimens(null);
+          onBackToToday?.();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {/* Locked Batch Banner (Step 2 of 2 after visual study) */}
+      {lockedBatchSpecimens && lockedBatchSpecimens.length > 0 && (
+        <div className="rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+              Paso 2 de 2 · Practicando tu tanda ({lockedBatchSpecimens.length}{' '}
+              {lockedBatchSpecimens.length === 1 ? 'especie' : 'especies'})
+            </p>
+            <p className="text-xs text-slate-700 dark:text-slate-300 truncate">
+              {lockedBatchLabel ?? 'Tanda fijada'} · Al valorarlas entrarán en tus repasos Leitner.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setVisualPreviewSpecimens(lockedBatchSpecimens)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>Ver fotos de nuevo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                startSession(selectedBlocks, filterMode, noteFilter, subcategoryFilter, batchSize)
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Salir de la tanda fijada"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Salir</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Compact Study Configuration Bar */}
       <div className="space-y-3 pb-4 border-b border-slate-200 dark:border-slate-800">
-        {/* Row 1: Practice Format Selector + Queue Filter */}
+        {/* Row 1: Practice Format Selector + Strict Queue Filter */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {/* 3-Mode Format Segmented Control */}
+            {/* Adaptive 3-Phase Mode Toggle (one-tap override for mobile/manual) */}
+            <button
+              type="button"
+              onClick={handleToggleAdaptiveMode}
+              title="Caja 1 en Test · Caja 2 en Flashcard · Cajas 3–5 en Escribir completo"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                adaptiveMode
+                  ? 'border-sky-600 bg-sky-700 text-white dark:bg-sky-600 dark:border-sky-500'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-400'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>{adaptiveMode ? 'Adaptativo: Activo' : 'Adaptativo'}</span>
+            </button>
+
+            {/* 3-Mode Format Segmented Control (clicking any switches to manual in 1 tap) */}
             <div
               role="group"
               aria-label="Modalidad de estudio"
@@ -449,8 +814,8 @@ export function MemoryView({
               </button>
             </div>
 
-            {/* Write Scope Selector (shown when Escribir is active) */}
-            {studyMode === 'write' && (
+            {/* Write Scope Selector (shown when manual Escribir is active) */}
+            {studyMode === 'write' && !adaptiveMode && (
               <div
                 role="group"
                 aria-label="Nivel de detalle al escribir en Geología"
@@ -458,9 +823,9 @@ export function MemoryView({
               >
                 <button
                   type="button"
-                  onClick={() => setWriteScope('full')}
+                  onClick={() => setManualWriteScope('full')}
                   className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    writeScope === 'full'
+                    manualWriteScope === 'full'
                       ? 'bg-sky-700 text-white shadow-xs'
                       : 'text-sky-900/80 dark:text-sky-300 hover:text-sky-950 dark:hover:text-sky-100'
                   }`}
@@ -469,9 +834,9 @@ export function MemoryView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setWriteScope('nameOnly')}
+                  onClick={() => setManualWriteScope('nameOnly')}
                   className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                    writeScope === 'nameOnly'
+                    manualWriteScope === 'nameOnly'
                       ? 'bg-sky-700 text-white shadow-xs'
                       : 'text-sky-900/80 dark:text-sky-300 hover:text-sky-950 dark:hover:text-sky-100'
                   }`}
@@ -482,6 +847,39 @@ export function MemoryView({
             )}
           </div>
 
+          {/* 4 Strict Queue Filter Tabs */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-x-auto">
+              {(
+                [
+                  { id: 'due', label: 'Repaso de hoy', count: queueCounts.due },
+                  { id: 'new', label: 'Nuevas', count: queueCounts.unseen },
+                  { id: 'failed', label: 'Solo fallados', count: queueCounts.failed },
+                  { id: 'all', label: 'Todas', count: queueCounts.all },
+                ] as Array<{ id: MemoryQueueFilter; label: string; count: number }>
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleChangeFilter(item.id)}
+                  className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    filterMode === item.id && !lockedBatchSpecimens
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {item.label}{' '}
+                  <span className="font-mono text-[11px] tabular-nums opacity-75">
+                    ({item.count})
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Row 2: Source, Dynamic Subcategory, Batch Size, Visual Study & Shuffle */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {noteSources.length > 0 && (
               <select
@@ -493,7 +891,8 @@ export function MemoryView({
                 <option value="all">Fuente: Todo ({catalog.length})</option>
                 {noteSources.length > 1 && (
                   <option value="any_notes">
-                    Todos mis apuntes ({catalog.filter((sp) => (sp.apuntesIds?.length || 0) > 0).length})
+                    Todos mis apuntes (
+                    {catalog.filter((sp) => (sp.apuntesIds?.length || 0) > 0).length})
                   </option>
                 )}
                 {noteSources.map((src) => {
@@ -507,45 +906,67 @@ export function MemoryView({
               </select>
             )}
 
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+            <select
+              value={subcategoryFilter}
+              onChange={(e) => handleChangeSubcategory(e.target.value)}
+              aria-label="Filtrar por subcategoría"
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-600/30 focus:border-sky-600 cursor-pointer max-w-[240px]"
+            >
+              <option value="all">Subcategoría: Todas (mezclado)</option>
+              {availableSubcategories.map((sub) => (
+                <option key={sub.name} value={sub.name}>
+                  {sub.name} ({sub.count})
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={String(batchSize)}
+              onChange={(e) => {
+                const raw = e.target.value;
+                handleChangeBatchSize(
+                  raw === 'all' ? 'all' : (Number(raw) as 10 | 15 | 20)
+                );
+              }}
+              aria-label="Tamaño de la tanda"
+              className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-600/30 focus:border-sky-600 cursor-pointer"
+            >
+              <option value="10">Tanda: 10 fichas</option>
+              <option value="15">Tanda: 15 fichas</option>
+              <option value="20">Tanda: 20 fichas</option>
+              <option value="all">Tanda: Todas</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {filterMode === 'new' && queueItems.length > 0 && !lockedBatchSpecimens && (
               <button
                 type="button"
-                onClick={() => handleChangeFilter('all')}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  filterMode === 'all'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
+                onClick={handleOpenPreviewForCurrentQueue}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-3 py-1.5 text-xs font-semibold text-sky-800 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 transition-colors cursor-pointer whitespace-nowrap"
               >
-                Todos
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Estudiar fotos antes ({initialUniqueCount})</span>
               </button>
-              <button
-                type="button"
-                onClick={() => handleChangeFilter('due')}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  filterMode === 'due'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                Pendientes / Fallados
-              </button>
-              <button
-                type="button"
-                onClick={() => handleChangeFilter('failed')}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  filterMode === 'failed'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                Solo fallados
-              </button>
-            </div>
+            )}
 
             <button
               type="button"
-              onClick={() => startSession(selectedBlocks, filterMode, noteFilter)}
+              onClick={() => {
+                if (lockedBatchSpecimens) {
+                  startLockedPractice(lockedBatchSpecimens, lockedBatchLabel);
+                } else {
+                  startSession(
+                    selectedBlocks,
+                    filterMode,
+                    noteFilter,
+                    subcategoryFilter,
+                    batchSize,
+                    true,
+                    adaptiveMode
+                  );
+                }
+              }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -554,7 +975,7 @@ export function MemoryView({
           </div>
         </div>
 
-        {/* Row 2: Block Presets & 9 Taxonomic/Anatomy Blocks */}
+        {/* Row 3: Block Presets & 9 Taxonomic/Anatomy Blocks */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex flex-wrap items-center gap-1.5">
             {ALL_BLOCKS.map((blk) => {
@@ -584,7 +1005,8 @@ export function MemoryView({
               type="button"
               onClick={() => {
                 setSelectedBlocks([...ALL_BLOCKS]);
-                startSession([...ALL_BLOCKS], filterMode, noteFilter);
+                setSubcategoryFilter('all');
+                startSession([...ALL_BLOCKS], filterMode, noteFilter, 'all', batchSize);
               }}
               className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-600 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -594,7 +1016,8 @@ export function MemoryView({
               type="button"
               onClick={() => {
                 setSelectedBlocks([...BIO_BLOCKS]);
-                startSession([...BIO_BLOCKS], filterMode, noteFilter);
+                setSubcategoryFilter('all');
+                startSession([...BIO_BLOCKS], filterMode, noteFilter, 'all', batchSize);
               }}
               className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-600 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -604,7 +1027,8 @@ export function MemoryView({
               type="button"
               onClick={() => {
                 setSelectedBlocks([...GEO_BLOCKS]);
-                startSession([...GEO_BLOCKS], filterMode, noteFilter);
+                setSubcategoryFilter('all');
+                startSession([...GEO_BLOCKS], filterMode, noteFilter, 'all', batchSize);
               }}
               className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-600 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -614,7 +1038,8 @@ export function MemoryView({
               type="button"
               onClick={() => {
                 setSelectedBlocks([...ANATOMY_BLOCKS]);
-                startSession([...ANATOMY_BLOCKS], filterMode, noteFilter);
+                setSubcategoryFilter('all');
+                startSession([...ANATOMY_BLOCKS], filterMode, noteFilter, 'all', batchSize);
               }}
               className="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-600 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -625,25 +1050,54 @@ export function MemoryView({
       </div>
 
       {/* Empty state if filter yields 0 */}
-      {queue.length === 0 && (
+      {queueItems.length === 0 && (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-4">
           <p className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            {filterMode === 'failed'
-              ? 'No tienes ejemplares fallados pendientes en los bloques seleccionados'
-              : 'No hay tarjetas pendientes con este filtro'}
+            {filterMode === 'due'
+              ? 'Repaso de hoy al día'
+              : filterMode === 'new'
+                ? 'No quedan especies nuevas en este filtro'
+                : filterMode === 'failed'
+                  ? 'No tienes ejemplares fallados pendientes con este filtro'
+                  : 'No hay ejemplares con estos filtros'}
           </p>
           <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            {filteredPool.length === 0
-              ? 'Cambia el filtro a "Todos" para estudiar el catálogo completo de los bloques seleccionados.'
-              : 'Pulsa el botón para iniciar la ronda de estudio.'}
+            {filterMode === 'due'
+              ? 'No tienes fichas ya estudiadas que venzan hoy en esta selección. Puedes estudiar una tanda nueva o volver al Panel Hoy.'
+              : filterMode === 'new'
+                ? 'Ya has visto todas las especies de esta selección. Cambia de subcategoría o pasa a Repaso de hoy.'
+                : 'Prueba a cambiar a "Todas" o ajustar los bloques y subcategorías.'}
           </p>
-          <button
-            type="button"
-            onClick={() => handleChangeFilter('all')}
-            className="inline-flex items-center justify-center rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-4 py-2 text-sm font-medium transition-colors cursor-pointer"
-          >
-            Estudiar todos los ejemplares
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {onBackToToday && (
+              <button
+                type="button"
+                onClick={onBackToToday}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-4 py-2 text-sm font-medium transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Volver a Hoy</span>
+              </button>
+            )}
+            {filterMode === 'due' && queueCounts.unseen > 0 && (
+              <button
+                type="button"
+                onClick={() => handleChangeFilter('new')}
+                className="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 px-4 py-2 text-sm font-medium transition-colors cursor-pointer"
+              >
+                Ver nuevas ({queueCounts.unseen})
+              </button>
+            )}
+            {filterMode !== 'all' && (
+              <button
+                type="button"
+                onClick={() => handleChangeFilter('all')}
+                className="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 px-4 py-2 text-sm font-medium transition-colors cursor-pointer"
+              >
+                Repaso libre (Todas)
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -652,10 +1106,19 @@ export function MemoryView({
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center space-y-6 max-w-2xl mx-auto">
           <div className="space-y-1.5">
             <h2 className="text-2xl font-semibold text-slate-900 dark:text-slate-100">
-              Ronda de memoria completada
+              {lockedBatchSpecimens
+                ? 'Tanda nueva dominada'
+                : filterMode === 'due'
+                  ? 'Ronda de repaso completada'
+                  : 'Ronda de memoria completada'}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Has repasado {queue.length} ejemplares. Sus cajas Leitner se han actualizado automáticamente.
+              Has completado {initialUniqueCount}{' '}
+              {initialUniqueCount === 1 ? 'ejemplar' : 'ejemplares'}
+              {remainingRetriesCount > 0
+                ? ` (con ${remainingRetriesCount} ${remainingRetriesCount === 1 ? 'reintento superado' : 'reintentos superados'} en la misma sesión)`
+                : ''}
+              . Sus cajas Leitner se han programado por día natural.
             </p>
           </div>
 
@@ -681,18 +1144,42 @@ export function MemoryView({
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3">
+            {onBackToToday && (
+              <button
+                type="button"
+                onClick={onBackToToday}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Volver al Panel Hoy</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => startSession(selectedBlocks, filterMode)}
-              className="rounded-lg bg-sky-700 hover:bg-sky-800 text-white px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
+              onClick={() => {
+                if (lockedBatchSpecimens) {
+                  startLockedPractice(lockedBatchSpecimens, lockedBatchLabel);
+                } else {
+                  startSession(
+                    selectedBlocks,
+                    filterMode,
+                    noteFilter,
+                    subcategoryFilter,
+                    batchSize,
+                    false,
+                    adaptiveMode
+                  );
+                }
+              }}
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
             >
-              Nueva ronda
+              {lockedBatchSpecimens ? 'Repetir esta tanda' : 'Nueva ronda'}
             </button>
             {sessionStats.fail > 0 && (
               <button
                 type="button"
                 onClick={() => handleChangeFilter('failed')}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
+                className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 px-5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
               >
                 Repasar los fallados
               </button>
@@ -702,27 +1189,67 @@ export function MemoryView({
       )}
 
       {/* Active Two-Zone Stage */}
-      {currentSpecimen && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left: Photo Focus (strict anti-spoiler until revealed) */}
-          <div className="lg:col-span-7 space-y-3">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span className="font-mono tabular-nums">
-                Tarjeta {index + 1} de {queue.length}
-              </span>
-              <span>
-                {currentRecord ? `Caja ${currentRecord.box}` : 'Nueva'}
-              </span>
+      {currentSpecimen && currentItem && (
+        <div className="space-y-4">
+          {/* Adaptive Phase Strip (quiet contextual phase header) */}
+          {adaptiveMode && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200/80 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/30 px-3.5 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-sky-800 dark:text-sky-300">
+                  {ADAPTIVE_PHASE_META[currentAdaptivePhase].title}
+                </span>
+                <span className="text-slate-400 dark:text-slate-600" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-slate-600 dark:text-slate-400">
+                  {ADAPTIVE_PHASE_META[currentAdaptivePhase].boxHint}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleAdaptiveMode}
+                className="font-medium text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+              >
+                Cambiar a modo manual
+              </button>
             </div>
+          )}
 
-            <SpecimenPhotoStage
-              specimen={currentSpecimen}
-              appearanceKey={`${sessionId}-${index}-${currentSpecimen.id}`}
-              discardedPhotos={discardedPhotos}
-              onDiscardPhoto={onDiscardPhoto}
-              showAttribution={revealed}
-            />
-          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Photo Focus (strict anti-spoiler until revealed) */}
+            <div className="lg:col-span-7 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
+                  {retryLoopEnabled && remainingRetriesCount > 0 ? (
+                    <span>
+                      {masteredIds.size} / {initialUniqueCount} dominadas ·{' '}
+                      {Math.max(0, queueItems.length - index)} restantes
+                    </span>
+                  ) : (
+                    <span>
+                      Tarjeta {index + 1} de {queueItems.length}
+                    </span>
+                  )}
+                  {currentItem.isRetry && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-sans font-semibold text-amber-700 dark:text-amber-400">
+                        Reintento en esta sesión
+                      </span>
+                    </>
+                  )}
+                </div>
+                <span>{currentRecord ? `Caja ${currentRecord.box}` : 'Nueva'}</span>
+              </div>
+
+              <SpecimenPhotoStage
+                specimen={currentSpecimen}
+                appearanceKey={`${sessionId}-${index}-${currentSpecimen.id}`}
+                discardedPhotos={discardedPhotos}
+                onDiscardPhoto={onDiscardPhoto}
+                showAttribution={revealed}
+              />
+            </div>
 
           {/* Right: Interactive Study Deck (Flashcard / Test / Escribir) */}
           <div className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col justify-between min-h-[380px]">
@@ -1329,7 +1856,13 @@ export function MemoryView({
                       <XCircle className="h-4 w-4" />
                       <span className="text-xs font-semibold">Fallé (1)</span>
                       <span className="text-[10px] opacity-85">
-                        {suggestedGrade === 'fail' ? 'Sugerido · Caja 1' : 'Caja 1'}
+                        {retryLoopEnabled
+                          ? suggestedGrade === 'fail'
+                            ? 'Sugerido · Repite hoy'
+                            : 'Caja 1 · Repite luego'
+                          : suggestedGrade === 'fail'
+                            ? 'Sugerido · Caja 1'
+                            : 'Caja 1'}
                       </span>
                     </button>
 
@@ -1340,7 +1873,9 @@ export function MemoryView({
                     >
                       <HelpCircle className="h-4 w-4" />
                       <span className="text-xs font-semibold">Dudé (2)</span>
-                      <span className="text-[10px] opacity-80">En 4 h</span>
+                      <span className="text-[10px] opacity-80">
+                        {retryLoopEnabled ? 'Repite luego' : 'En 4 h'}
+                      </span>
                     </button>
 
                     <button
@@ -1369,7 +1904,7 @@ export function MemoryView({
                     </button>
                   </div>
 
-                  {(currentRecord?.box ?? 1) >= modeMaxBox && modeMaxBox < 5 && (
+                  {(currentRecord?.box ?? 1) >= modeMaxBox && modeMaxBox < 5 && !isRetryCappedToBox2 && (
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {studyMode === 'quiz'
                         ? 'Tope del modo Test: Caja 2. Para subir más, repásalo en Flashcard (hasta Caja 3) o en Escribir / Simulacro (hasta Caja 5).'
@@ -1378,10 +1913,17 @@ export function MemoryView({
                           : 'Tope de Flashcard: Caja 3. Para consolidarlo en Caja 4 y 5, escríbelo de memoria en Escribir o Simulacro.'}
                     </p>
                   )}
+
+                  {isRetryCappedToBox2 && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Al superarla tras un fallo en esta sesión, queda fijada en Caja 2 para comprobarla mañana.
+                    </p>
+                  )}
                 </div>
               </div>
             )}
           </div>
+        </div>
         </div>
       )}
     </div>

@@ -81,6 +81,13 @@ service cloud.firestore {
           'catalogReplaced',
           'removedBaseIds',
           'discardedPhotos',
+          'dailyNewGoal',
+          'planNoteFilter',
+          'planBlocks',
+          'activeUnitKey',
+          'dailyNewDate',
+          'dailyNewCount',
+          'guideSeenVersion',
           'createdAt',
           'updatedAt'
         ])
@@ -93,6 +100,32 @@ service cloud.firestore {
         && data.catalogReplaced is bool
         && isStringListBounded(data.removedBaseIds, 500, 128)
         && isStringListBounded(data.discardedPhotos, 500, 500)
+        && (!('dailyNewGoal' in data) || (data.dailyNewGoal is int && data.dailyNewGoal in [5, 10, 15, 20]))
+        && isOptionalBoundedString(data, 'planNoteFilter', 64)
+        && (!('planBlocks' in data) || (
+          data.planBlocks is list
+          && data.planBlocks.size() >= 1
+          && data.planBlocks.size() <= 9
+          && data.planBlocks.hasOnly([
+            'animal',
+            'vegetal',
+            'hongo',
+            'liquen',
+            'alga',
+            'mineral',
+            'roca',
+            'fosil',
+            'anatomia'
+          ])
+        ))
+        && isOptionalBoundedString(data, 'activeUnitKey', 160)
+        && (!('dailyNewDate' in data) || (
+          data.dailyNewDate is string
+          && data.dailyNewDate.size() <= 10
+          && data.dailyNewDate.matches('^(\\d{4}-\\d{2}-\\d{2})?$')
+        ))
+        && (!('dailyNewCount' in data) || (data.dailyNewCount is int && data.dailyNewCount >= 0 && data.dailyNewCount <= 500))
+        && (!('guideSeenVersion' in data) || (data.guideSeenVersion is int && data.guideSeenVersion >= 0 && data.guideSeenVersion <= 100))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -297,12 +330,31 @@ service cloud.firestore {
           // Action: Update Catalog Flags / Removed Base IDs
           incoming().diff(existing()).affectedKeys().hasOnly(['catalogReplaced', 'removedBaseIds', 'updatedAt'])
           ||
+          // Action: Update Study Plan Preferences / Daily Counter / Guide Version
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'dailyNewGoal',
+            'planNoteFilter',
+            'planBlocks',
+            'activeUnitKey',
+            'dailyNewDate',
+            'dailyNewCount',
+            'guideSeenVersion',
+            'updatedAt'
+          ])
+          ||
           // Action: Full Settings Sync / Backup Restore
           incoming().diff(existing()).affectedKeys().hasOnly([
             'theme',
             'catalogReplaced',
             'removedBaseIds',
             'discardedPhotos',
+            'dailyNewGoal',
+            'planNoteFilter',
+            'planBlocks',
+            'activeUnitKey',
+            'dailyNewDate',
+            'dailyNewCount',
+            'guideSeenVersion',
             'updatedAt'
           ])
         );

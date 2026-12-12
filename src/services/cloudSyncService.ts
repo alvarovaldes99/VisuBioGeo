@@ -26,6 +26,7 @@ import {
   RockType,
   Specimen,
   SpecimenBlock,
+  StudyPlanPrefs,
   ThemeMode,
 } from '../types/visu';
 import {
@@ -34,6 +35,7 @@ import {
   OperationType,
   sanitizeFirestoreId,
 } from './firebase';
+import { getLocalDateKey, normalizeStudyPlanPrefs } from './studyPlanService';
 
 // Blueprint-synchronized volumetric limits
 const MAX_REMOVED_BASE_IDS = 500;
@@ -72,6 +74,32 @@ function sanitizeStringList(
     if (out.length >= maxItems) break;
   }
   return out;
+}
+
+function serializeStudyPlanFields(plan: StudyPlanPrefs): Record<string, unknown> {
+  const clean = normalizeStudyPlanPrefs(plan);
+  return {
+    dailyNewGoal: clean.dailyNewGoal,
+    planNoteFilter: clean.planNoteFilter,
+    planBlocks: clean.planBlocks,
+    activeUnitKey: clean.activeUnitKey ?? '',
+    dailyNewDate: clean.dailyNewDate,
+    dailyNewCount: clean.dailyNewCount,
+    guideSeenVersion: clean.guideSeenVersion,
+  };
+}
+
+function docToStudyPlan(data: Record<string, unknown> | null): StudyPlanPrefs {
+  if (!data) return normalizeStudyPlanPrefs(null);
+  return normalizeStudyPlanPrefs({
+    dailyNewGoal: data.dailyNewGoal,
+    planNoteFilter: data.planNoteFilter,
+    planBlocks: data.planBlocks,
+    activeUnitKey: data.activeUnitKey,
+    dailyNewDate: data.dailyNewDate,
+    dailyNewCount: data.dailyNewCount,
+    guideSeenVersion: data.guideSeenVersion,
+  });
 }
 
 function buildLeitnerDoc(uid: string, entry: LeitnerRecord) {
@@ -365,6 +393,47 @@ export async function syncInitialUserData(
     ? (cloudUserData!.discardedPhotos as string[])
     : [];
 
+  const cloudStudyPlan = docToStudyPlan(cloudUserData);
+  const guestStudyPlan = normalizeStudyPlanPrefs(guestState.studyPlan);
+  const todayKey = getLocalDateKey();
+
+  const mergedDailyNewCount =
+    cloudStudyPlan.dailyNewDate === todayKey || guestStudyPlan.dailyNewDate === todayKey
+      ? Math.max(
+          cloudStudyPlan.dailyNewDate === todayKey ? cloudStudyPlan.dailyNewCount : 0,
+          guestStudyPlan.dailyNewDate === todayKey ? guestStudyPlan.dailyNewCount : 0
+        )
+      : 0;
+  const mergedDailyNewDate =
+    mergedDailyNewCount > 0 ? todayKey : cloudStudyPlan.dailyNewDate || guestStudyPlan.dailyNewDate;
+
+  const hasCloudPlanFields = Boolean(
+    cloudUserData &&
+      ('dailyNewGoal' in cloudUserData ||
+        'planNoteFilter' in cloudUserData ||
+        'planBlocks' in cloudUserData)
+  );
+
+  const mergedStudyPlan: StudyPlanPrefs = hasCloudPlanFields
+    ? {
+        ...cloudStudyPlan,
+        dailyNewDate: mergedDailyNewDate,
+        dailyNewCount: mergedDailyNewCount,
+        guideSeenVersion: Math.max(
+          cloudStudyPlan.guideSeenVersion,
+          guestStudyPlan.guideSeenVersion
+        ),
+      }
+    : {
+        ...guestStudyPlan,
+        dailyNewDate: mergedDailyNewDate,
+        dailyNewCount: mergedDailyNewCount,
+        guideSeenVersion: Math.max(
+          cloudStudyPlan.guideSeenVersion,
+          guestStudyPlan.guideSeenVersion
+        ),
+      };
+
   const mergedTheme: ThemeMode = cloudExists ? cloudTheme : guestState.theme;
   const mergedCatalogReplaced = cloudExists
     ? cloudCatalogReplaced || guestState.catalogReplaced
@@ -390,6 +459,7 @@ export async function syncInitialUserData(
         catalogReplaced: mergedCatalogReplaced,
         removedBaseIds: mergedRemoved,
         discardedPhotos: mergedDiscarded,
+        ...serializeStudyPlanFields(mergedStudyPlan),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       },
@@ -399,7 +469,12 @@ export async function syncInitialUserData(
     const removedChanged = mergedRemoved.length !== cloudRemoved.length;
     const discardedChanged = mergedDiscarded.length !== cloudDiscarded.length;
     const replacedChanged = mergedCatalogReplaced !== cloudCatalogReplaced;
-    if (removedChanged || discardedChanged || replacedChanged) {
+    const planChanged =
+      !hasCloudPlanFields ||
+      mergedStudyPlan.dailyNewCount !== cloudStudyPlan.dailyNewCount ||
+      mergedStudyPlan.dailyNewDate !== cloudStudyPlan.dailyNewDate ||
+      mergedStudyPlan.guideSeenVersion !== cloudStudyPlan.guideSeenVersion;
+    if (removedChanged || discardedChanged || replacedChanged || planChanged) {
       actions.push({
         type: 'update',
         path: ['users', uid],
@@ -408,6 +483,7 @@ export async function syncInitialUserData(
           catalogReplaced: mergedCatalogReplaced,
           removedBaseIds: mergedRemoved,
           discardedPhotos: mergedDiscarded,
+          ...serializeStudyPlanFields(mergedStudyPlan),
           updatedAt: serverTimestamp(),
         },
       });
@@ -500,6 +576,7 @@ export async function syncInitialUserData(
       leitner: mergedLeitner,
       examHistory: mergedExams,
       customSpecimens: mergedCustom,
+      studyPlan: mergedStudyPlan,
     },
     mergedGuestItems,
   };
@@ -511,6 +588,7 @@ export interface CloudSubscriptionCallbacks {
     catalogReplaced: boolean;
     removedBaseIds: string[];
     discardedPhotos: string[];
+    studyPlan: StudyPlanPrefs;
   }) => void;
   onLeitner: (leitner: Record<string, LeitnerRecord>) => void;
   onExams: (exams: ExamSessionSummary[]) => void;
@@ -545,6 +623,7 @@ export function subscribeToUserCloudState(
         discardedPhotos: Array.isArray(data.discardedPhotos)
           ? data.discardedPhotos.filter((x): x is string => typeof x === 'string')
           : [],
+        studyPlan: docToStudyPlan(data),
       });
     },
     (error) => {
@@ -633,6 +712,18 @@ export async function cloudUpdateTheme(uid: string, theme: ThemeMode): Promise<v
   try {
     await updateDoc(doc(db, 'users', uid), {
       theme,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function cloudUpdateStudyPlan(uid: string, plan: StudyPlanPrefs): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      ...serializeStudyPlanFields(plan),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -832,6 +923,7 @@ export async function cloudReplaceFromBackup(
           MAX_DISCARDED_PHOTOS,
           MAX_URL_LENGTH
         ),
+        ...serializeStudyPlanFields(nextState.studyPlan),
         updatedAt: serverTimestamp(),
       },
     },

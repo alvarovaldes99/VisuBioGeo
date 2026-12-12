@@ -12,6 +12,7 @@ import {
   cloudSaveLeitnerEntry,
   cloudUpdateCatalogFlags,
   cloudUpdateDiscardedPhotos,
+  cloudUpdateStudyPlan,
   cloudUpdateTheme,
   hasGuestProgress,
   subscribeToUserCloudState,
@@ -24,7 +25,13 @@ import {
   sanitizeFirestoreId,
 } from '../services/firebase';
 import { getOfficialPrimaryName, normalizeText } from '../services/gradingService';
-import { applyLeitnerGrade } from '../services/leitnerService';
+import { applyLeitnerGrade, isSpecimenNew } from '../services/leitnerService';
+import {
+  createDefaultStudyPlanPrefs,
+  CURRENT_GUIDE_VERSION,
+  getLocalDateKey,
+  normalizeStudyPlanPrefs,
+} from '../services/studyPlanService';
 import {
   ExamQuestionResult,
   ExamSessionSummary,
@@ -33,6 +40,7 @@ import {
   PersistedState,
   Specimen,
   StudyGrade,
+  StudyPlanPrefs,
   ThemeMode,
 } from '../types/visu';
 
@@ -47,6 +55,7 @@ const DEFAULT_STATE: PersistedState = {
   leitner: {},
   discardedPhotos: [],
   examHistory: [],
+  studyPlan: createDefaultStudyPlanPrefs(),
 };
 
 export type CloudSyncState = 'local' | 'syncing' | 'synced' | 'error';
@@ -65,6 +74,7 @@ function loadGuestState(): PersistedState {
       leitner: parsed.leitner && typeof parsed.leitner === 'object' ? parsed.leitner : {},
       discardedPhotos: Array.isArray(parsed.discardedPhotos) ? parsed.discardedPhotos : [],
       examHistory: Array.isArray(parsed.examHistory) ? parsed.examHistory : [],
+      studyPlan: normalizeStudyPlanPrefs(parsed.studyPlan),
     };
   } catch {
     return DEFAULT_STATE;
@@ -187,6 +197,7 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
               catalogReplaced: settings.catalogReplaced,
               removedBaseIds: settings.removedBaseIds,
               discardedPhotos: settings.discardedPhotos,
+              studyPlan: settings.studyPlan,
             }));
           },
           onLeitner: (leitner) => {
@@ -282,25 +293,60 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
     }
   }, [activeUid, handleCloudWriteError]);
 
+  const updateStudyPlan = useCallback(
+    (patch: Partial<StudyPlanPrefs>) => {
+      const nextPlan = normalizeStudyPlanPrefs({
+        ...stateRef.current.studyPlan,
+        ...patch,
+      });
+      setState((prev) => ({ ...prev, studyPlan: nextPlan }));
+      if (activeUid && cloudReadyRef.current) {
+        void cloudUpdateStudyPlan(activeUid, nextPlan).catch(handleCloudWriteError);
+      }
+    },
+    [activeUid, handleCloudWriteError]
+  );
+
+  const markGuideSeen = useCallback(() => {
+    const current = stateRef.current.studyPlan;
+    if (current.guideSeenVersion >= CURRENT_GUIDE_VERSION) return;
+    updateStudyPlan({ guideSeenVersion: CURRENT_GUIDE_VERSION });
+  }, [updateStudyPlan]);
+
   const recordStudyGrade = useCallback(
     (specimenId: string, grade: StudyGrade, maxBox: LeitnerBox = 5) => {
       const safeId = sanitizeFirestoreId(specimenId, 'sp');
-      const updated = applyLeitnerGrade(
-        stateRef.current.leitner[safeId],
-        safeId,
-        grade,
-        Date.now(),
-        maxBox
-      );
+      const now = Date.now();
+      const prevRecord = stateRef.current.leitner[safeId];
+      const wasBrandNew = isSpecimenNew(prevRecord);
+      const updated = applyLeitnerGrade(prevRecord, safeId, grade, now, maxBox);
+
+      let nextPlan = stateRef.current.studyPlan;
+      if (wasBrandNew) {
+        const todayKey = getLocalDateKey(now);
+        const currentTodayCount =
+          nextPlan.dailyNewDate === todayKey ? nextPlan.dailyNewCount : 0;
+        nextPlan = {
+          ...nextPlan,
+          dailyNewDate: todayKey,
+          dailyNewCount: Math.min(500, currentTodayCount + 1),
+        };
+      }
+
       setState((prev) => ({
         ...prev,
         leitner: {
           ...prev.leitner,
           [safeId]: updated,
         },
+        studyPlan: wasBrandNew ? nextPlan : prev.studyPlan,
       }));
+
       if (activeUid && cloudReadyRef.current) {
         void cloudSaveLeitnerEntry(activeUid, updated).catch(handleCloudWriteError);
+        if (wasBrandNew) {
+          void cloudUpdateStudyPlan(activeUid, nextPlan).catch(handleCloudWriteError);
+        }
       }
     },
     [activeUid, handleCloudWriteError]
@@ -316,25 +362,45 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
       const nextLeitner: Record<string, LeitnerRecord> = { ...prevLeitner };
       const updatedEntries: LeitnerRecord[] = [];
       const now = Date.now();
+      let newCountDelta = 0;
 
       for (const res of results) {
         const safeId = sanitizeFirestoreId(res.specimen.id, 'sp');
+        if (isSpecimenNew(nextLeitner[safeId])) {
+          newCountDelta += 1;
+        }
         const grade: StudyGrade = res.isCorrect ? 'easy' : 'fail';
         const updated = applyLeitnerGrade(nextLeitner[safeId], safeId, grade, now);
         nextLeitner[safeId] = updated;
         updatedEntries.push(updated);
       }
 
+      let nextPlan = stateRef.current.studyPlan;
+      if (newCountDelta > 0) {
+        const todayKey = getLocalDateKey(now);
+        const currentTodayCount =
+          nextPlan.dailyNewDate === todayKey ? nextPlan.dailyNewCount : 0;
+        nextPlan = {
+          ...nextPlan,
+          dailyNewDate: todayKey,
+          dailyNewCount: Math.min(500, currentTodayCount + newCountDelta),
+        };
+      }
+
       setState((prev) => ({
         ...prev,
         leitner: nextLeitner,
         examHistory: [safeSummary, ...prev.examHistory].slice(0, 50),
+        studyPlan: newCountDelta > 0 ? nextPlan : prev.studyPlan,
       }));
 
       if (activeUid && cloudReadyRef.current) {
         void cloudSaveExamAndLeitner(activeUid, safeSummary, updatedEntries).catch(
           handleCloudWriteError
         );
+        if (newCountDelta > 0) {
+          void cloudUpdateStudyPlan(activeUid, nextPlan).catch(handleCloudWriteError);
+        }
       }
     },
     [activeUid, handleCloudWriteError]
@@ -517,6 +583,7 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
           leitner: payload.leitner && typeof payload.leitner === 'object' ? payload.leitner : {},
           discardedPhotos: Array.isArray(payload.discardedPhotos) ? payload.discardedPhotos : [],
           examHistory: Array.isArray(payload.examHistory) ? payload.examHistory : [],
+          studyPlan: normalizeStudyPlanPrefs(payload.studyPlan ?? previous.studyPlan),
         };
 
         setState(next);
@@ -549,6 +616,8 @@ export function useVisuStore({ user, authReady, onNotice }: UseVisuStoreOptions)
     clearSyncError: () => setSyncError(null),
     toggleTheme,
     setTheme,
+    updateStudyPlan,
+    markGuideSeen,
     discardPhoto,
     restorePhoto,
     clearDiscardedPhotos,

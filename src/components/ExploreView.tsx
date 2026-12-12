@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Database,
+  LayoutGrid,
   Search,
   X,
 } from 'lucide-react';
@@ -12,6 +14,7 @@ import {
   ALL_BLOCKS,
   BLOCK_LABELS,
   BLOCK_SINGULAR,
+  ExploreLaunchRequest,
   getAvailableNoteSources,
   getNoteSourceLabel,
   isBioBlock,
@@ -22,22 +25,40 @@ import {
   SpecimenBlock,
   SpecimenPhoto,
 } from '../types/visu';
+import { CatalogCsvView } from './CatalogCsvView';
 import { LazySpecimenThumb } from './LazySpecimenThumb';
 import { SpecimenPhotoStage } from './SpecimenPhotoStage';
 
 interface ExploreViewProps {
   catalog: Specimen[];
+  catalogReplaced: boolean;
   leitner: Record<string, LeitnerRecord>;
   discardedPhotos: Set<string>;
   onDiscardPhoto: (url: string) => void;
+  onAddSpecimen: (specimen: Specimen) => void;
+  onDeleteSpecimen: (specimenId: string) => void;
+  onImportSpecimens: (incoming: Specimen[], mode: 'append' | 'replace') => void;
+  onRestoreDefaultCatalog: () => void;
+  onNotify: (message: string) => void;
+  launchRequest?: ExploreLaunchRequest | null;
+  onConsumeLaunchRequest?: () => void;
 }
 
 export function ExploreView({
   catalog,
+  catalogReplaced,
   leitner,
   discardedPhotos,
   onDiscardPhoto,
+  onAddSpecimen,
+  onDeleteSpecimen,
+  onImportSpecimens,
+  onRestoreDefaultCatalog,
+  onNotify,
+  launchRequest = null,
+  onConsumeLaunchRequest,
 }: ExploreViewProps) {
+  const [subView, setSubView] = useState<'browse' | 'catalog'>('browse');
   const [search, setSearch] = useState('');
   const [noteFilter, setNoteFilter] = useState<NoteFilterValue>('all');
   const [blockFilter, setBlockFilter] = useState<'all' | SpecimenBlock>('all');
@@ -45,6 +66,18 @@ export function ExploreView({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailGallery, setDetailGallery] = useState<SpecimenPhoto[]>([]);
   const [forcedPhotoUrl, setForcedPhotoUrl] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!launchRequest) return;
+    setSelectedId(null);
+    setForcedPhotoUrl(undefined);
+    if (launchRequest.subView) setSubView(launchRequest.subView);
+    if (launchRequest.noteFilter !== undefined) setNoteFilter(launchRequest.noteFilter);
+    if (launchRequest.block !== undefined) setBlockFilter(launchRequest.block);
+    if (launchRequest.subcategory !== undefined) setSubcatFilter(launchRequest.subcategory);
+    onConsumeLaunchRequest?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [launchRequest?.nonce]);
 
   const noteSources = useMemo(() => getAvailableNoteSources(catalog), [catalog]);
 
@@ -104,6 +137,65 @@ export function ExploreView({
     setForcedPhotoUrl(undefined);
     setDetailGallery([]);
   };
+
+  const subViewBar = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        role="tablist"
+        aria-label="Modo de Explorar"
+        className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subView === 'browse'}
+          onClick={() => setSubView('browse')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+            subView === 'browse'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <LayoutGrid className="h-3.5 w-3.5" />
+          <span>Explorar catálogo ({catalog.length})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subView === 'catalog'}
+          onClick={() => {
+            setSelectedId(null);
+            setSubView('catalog');
+          }}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+            subView === 'catalog'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <Database className="h-3.5 w-3.5" />
+          <span>Añadir fichas / CSV</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  if (subView === 'catalog') {
+    return (
+      <div className="space-y-6">
+        {subViewBar}
+        <CatalogCsvView
+          catalog={catalog}
+          catalogReplaced={catalogReplaced}
+          onAddSpecimen={onAddSpecimen}
+          onDeleteSpecimen={onDeleteSpecimen}
+          onImportSpecimens={onImportSpecimens}
+          onRestoreDefaultCatalog={onRestoreDefaultCatalog}
+          onNotify={onNotify}
+        />
+      </div>
+    );
+  }
 
   if (selectedSpecimen) {
     const rec = leitner[selectedSpecimen.id];
@@ -372,6 +464,8 @@ export function ExploreView({
 
   return (
     <div className="space-y-6">
+      {subViewBar}
+
       {/* Filter & Search Bar */}
       <div className="space-y-3">
         {/* Row 1: Segmented block filter */}

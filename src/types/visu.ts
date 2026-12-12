@@ -115,7 +115,45 @@ export interface ExamSessionSummary {
 
 export type ThemeMode = 'light' | 'dark';
 
-export type ActiveTab = 'explorar' | 'memoria' | 'simulacro' | 'estadisticas' | 'catalogo';
+export type ActiveTab = 'hoy' | 'memoria' | 'simulacro' | 'explorar' | 'estadisticas';
+
+export type DailyNewGoal = 5 | 10 | 15 | 20;
+
+export type MemoryQueueFilter = 'due' | 'new' | 'failed' | 'all';
+
+export type BatchSizeOption = 10 | 15 | 20 | 'all';
+
+export interface StudyPlanPrefs {
+  dailyNewGoal: DailyNewGoal;
+  planNoteFilter: NoteFilterValue;
+  planBlocks: SpecimenBlock[];
+  activeUnitKey: string | null;
+  dailyNewDate: string;
+  dailyNewCount: number;
+  guideSeenVersion: number;
+}
+
+export interface MemoryLaunchRequest {
+  nonce: number;
+  queueFilter: MemoryQueueFilter;
+  noteFilter: NoteFilterValue;
+  blocks: SpecimenBlock[];
+  subcategory: string;
+  batchSize: BatchSizeOption;
+  lockedSpecimenIds?: string[];
+  lockedBatchLabel?: string;
+  startInVisualPreview?: boolean;
+  preferredStudyMode?: 'flashcard' | 'quiz' | 'write';
+  adaptiveMode?: boolean;
+}
+
+export interface ExploreLaunchRequest {
+  nonce: number;
+  subView?: 'browse' | 'catalog';
+  noteFilter?: NoteFilterValue;
+  block?: 'all' | SpecimenBlock;
+  subcategory?: string;
+}
 
 export interface PersistedState {
   version: number;
@@ -126,6 +164,7 @@ export interface PersistedState {
   leitner: Record<string, LeitnerRecord>;
   discardedPhotos: string[];
   examHistory: ExamSessionSummary[];
+  studyPlan: StudyPlanPrefs;
 }
 
 export const BIO_BLOCKS: SpecimenBlock[] = ['animal', 'vegetal', 'hongo', 'liquen', 'alga'];
