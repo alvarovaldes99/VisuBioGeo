@@ -348,7 +348,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Mantis religiosa',
     nombreComun: 'Mantis religiosa',
-    subcategoria: 'Invertebrados',
+    subcategoria: 'Insectos · Otros órdenes',
     rasgosClave: [
       'Insecto dictióptero con protórax muy alargado y cabeza triangular móvil con grandes ojos compuestos.',
       'Primer par de patas raptoras provistas de espinas y características manchas negras (a menudo con centro blanco) en la cara interna de las coxas anteriores.',
@@ -360,7 +360,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Papilio machaon',
     nombreComun: 'Mariposa macaón',
-    subcategoria: 'Invertebrados',
+    subcategoria: 'Insectos · Lepidópteros',
     rasgosClave: [
       'Lepidóptero grande de alas amarillo pálido con venación y banda marginal negras.',
       'Alas posteriores con colas bien desarrolladas, lúnulas azules y un ocelo rojo ladrillo en el ángulo anal.',
@@ -372,7 +372,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Lucanus cervus',
     nombreComun: 'Ciervo volante',
-    subcategoria: 'Invertebrados',
+    subcategoria: 'Insectos · Coleópteros',
     rasgosClave: [
       'El mayor coleóptero de Europa; los machos exhiben mandíbulas hipertrofiadas de color pardo rojizo semejantes a astas.',
       'Élitros lisos de color castaño oscuro y antenas acodadas con maza pectinada de 4 artejos.',
@@ -449,7 +449,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Pinus halepensis',
     nombreComun: 'Pino carrasco',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     rasgosClave: [
       'Pino dominante en el litoral y sierras calizas valencianas, con corteza gris plateada lisa en ramas jóvenes y copa irregular.',
       'Acículas agrupadas de dos en dos, muy finas, flexibles y verde claro (6–12 cm).',
@@ -461,7 +461,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Pinus pinaster',
     nombreComun: 'Pino rodeno / resinero',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     rasgosClave: [
       'Corteza muy gruesa y profundamente agrietada en placas de tono pardo rojizo oscuro (típico sobre rodeno en Espadán y Calderona).',
       'Acículas en pares, muy largas (12–22 cm), gruesas, rígidas y algo punzantes.',
@@ -473,7 +473,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Pinus pinea',
     nombreComun: 'Pino piñonero',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     rasgosClave: [
       'Porte inconfundible en copa aparasolada muy densa y tronco despejado de placas pardo rojizas.',
       'Acículas en pares, rígidas, de 10–18 cm y color verde intenso.',
@@ -485,7 +485,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Juniperus oxycedrus',
     nombreComun: 'Enebro de la miera',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     rasgosClave: [
       'Cupresácea arbustiva o arbórea con hojas aciculares rígidas y muy punzantes dispuestas en verticilos de 3.',
       'Dos bandas estomáticas blancas bien separadas por el nervio central en el haz de la hoja (carácter diagnóstico frente a J. communis).',
@@ -497,7 +497,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Juniperus phoenicea',
     nombreComun: 'Sabina negral',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     rasgosClave: [
       'Arbusto o arbolito cupresáceo de ramas densas con hojas adultas escuamiformes, diminutas e imbricadas en 4–6 filas.',
       'Gálbulos globosos y lustrosos de color rojizo oscuro al madurar (8–12 mm).',
@@ -509,7 +509,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Chamaerops humilis',
     nombreComun: 'Palmito',
-    subcategoria: 'Arbustos',
+    subcategoria: 'Palmeras',
     rasgosClave: [
       'Única palmera autóctona de la península ibérica, generalmente multicaule y de porte bajo.',
       'Hojas grandes en abanico (palmeadas) profundamente divididas en segmentos rígidos, con pecíolos armados de espinas amarillentas.',
@@ -739,7 +739,7 @@ const CORE_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Adiantum capillus-veneris',
     nombreComun: 'Culantrillo de pozo',
-    subcategoria: 'Helechos',
+    subcategoria: 'Briófitos y pteridófitos',
     rasgosClave: [
       'Helecho delicado propio de fuentes, tobas calcáreas húmedas y paredes rezumantes sombrías.',
       'Raquis y pecíolos muy finos, brillantes y de color negro azabache.',
@@ -772,7 +772,7 @@ const CORE_CATALOG: Specimen[] = [
     nombreComun: 'Cuarzo',
     clase: 'Silicatos',
     subclase: 'Tectosilicatos',
-    subcategoria: 'Silicatos · Tectosilicatos',
+    subcategoria: 'Silicatos',
     wikimediaCategory: 'Quartz',
     rasgosClave: [
       'Brillo vítreo, fractura concoidea neta y ausencia de exfoliación.',
@@ -847,7 +847,7 @@ const CORE_CATALOG: Specimen[] = [
     nombreComun: 'Ortosa / Feldespato potásico',
     clase: 'Silicatos',
     subclase: 'Tectosilicatos',
-    subcategoria: 'Silicatos · Tectosilicatos',
+    subcategoria: 'Silicatos',
     wikimediaCategory: 'Orthoclase',
     sinonimos: ['Ortoclasa'],
     rasgosClave: [
@@ -863,7 +863,7 @@ const CORE_CATALOG: Specimen[] = [
     nombreComun: 'Moscovita (mica blanca)',
     clase: 'Silicatos',
     subclase: 'Filosilicatos',
-    subcategoria: 'Silicatos · Filosilicatos',
+    subcategoria: 'Silicatos',
     wikimediaCategory: 'Muscovite',
     rasgosClave: [
       'Exfoliación basal perfecta en láminas muy finas, flexibles y elásticas.',
@@ -878,7 +878,7 @@ const CORE_CATALOG: Specimen[] = [
     nombreComun: 'Biotita (mica negra)',
     clase: 'Silicatos',
     subclase: 'Filosilicatos',
-    subcategoria: 'Silicatos · Filosilicatos',
+    subcategoria: 'Silicatos',
     wikimediaCategory: 'Biotite',
     rasgosClave: [
       'Exfoliación basal perfecta en láminas negras o pardo muy oscuro, flexibles y elásticas.',
@@ -1016,7 +1016,7 @@ const CORE_CATALOG: Specimen[] = [
     nombreComun: 'Olivino / Peridoto',
     clase: 'Silicatos',
     subclase: 'Nesosilicatos',
-    subcategoria: 'Silicatos · Nesosilicatos',
+    subcategoria: 'Silicatos',
     wikimediaCategory: 'Olivine',
     sinonimos: ['Peridoto'],
     rasgosClave: [
@@ -1032,7 +1032,7 @@ const CORE_CATALOG: Specimen[] = [
     nombreComun: 'Granate',
     clase: 'Silicatos',
     subclase: 'Nesosilicatos',
-    subcategoria: 'Silicatos · Nesosilicatos',
+    subcategoria: 'Silicatos',
     wikimediaCategory: 'Garnet',
     sinonimos: ['Almandino'],
     rasgosClave: [
@@ -1048,7 +1048,7 @@ const CORE_CATALOG: Specimen[] = [
     nombreComun: 'Talco',
     clase: 'Silicatos',
     subclase: 'Filosilicatos',
-    subcategoria: 'Silicatos · Filosilicatos',
+    subcategoria: 'Silicatos',
     wikimediaCategory: 'Talc',
     rasgosClave: [
       'Patrón de dureza 1 en la escala de Mohs: se raya con extrema facilidad con la uña y mancha los dedos.',

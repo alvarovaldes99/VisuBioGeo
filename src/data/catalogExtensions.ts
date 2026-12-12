@@ -93,7 +93,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Paracentrotus lividus',
     nombreComun: 'Erizo de mar común',
-    subcategoria: 'Fauna marina',
+    subcategoria: 'Equinodermos',
     rasgosClave: [
       'Equinodermo equinoideo de caparazón globoso simétrico pentarradial cubierto de púas móviles relativamente largas y agudas.',
       'Coloración variable violácea, pardo oscura o verdosa (pese al epíteto lividus).',
@@ -105,7 +105,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Echinaster sepositus',
     nombreComun: 'Estrella de mar roja',
-    subcategoria: 'Fauna marina',
+    subcategoria: 'Equinodermos',
     rasgosClave: [
       'Asteroideo mediterráneo muy común de color rojo vivo o rojo anaranjado intenso.',
       'Cinco brazos cilíndricos, estrechos y de punta redondeada con disco central pequeño.',
@@ -117,7 +117,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Mytilus galloprovincialis',
     nombreComun: 'Mejillón mediterráneo',
-    subcategoria: 'Fauna marina',
+    subcategoria: 'Moluscos',
     rasgosClave: [
       'Molusco bivalvo de concha equivalva, alargada y en forma de cuña, de color azul negruzco o violáceo exterior y nacarado interior.',
       'Umbos situados en el extremo anterior puntiagudo; se fija a sustratos rocosos mediante filamentos proteicos (biso).',
@@ -129,7 +129,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Octopus vulgaris',
     nombreComun: 'Pulpo común',
-    subcategoria: 'Fauna marina',
+    subcategoria: 'Moluscos',
     rasgosClave: [
       'Molusco cefalópodo octópodo sin concha interna, con cuerpo sacciforme blando y gran capacidad mimética por cromatóforos.',
       'Ocho brazos largos provistos de dos hileras de ventosas sin pedúnculo ni anillos córneos.',
@@ -141,7 +141,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Sepia officinalis',
     nombreComun: 'Sepia / Jibia',
-    subcategoria: 'Fauna marina',
+    subcategoria: 'Moluscos',
     rasgosClave: [
       'Cefalópodo decápodo de cuerpo ovalado aplanado rodeado por una aleta marginal continua ondulante.',
       'Ocho brazos cortos y dos tentáculos retráctiles largos con mazas terminales; pupila característica en forma de W.',
@@ -153,7 +153,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Pelagia noctiluca',
     nombreComun: 'Medusa clavel / luminiscente',
-    subcategoria: 'Fauna marina',
+    subcategoria: 'Cnidarios',
     rasgosClave: [
       'Cnidario escifozoo pelágico muy frecuente en el Mediterráneo, de umbrela rosada-violácea moteada de verrugas urticantes pardo rojizas.',
       'Cuatro brazos orales largos y rizados y ocho tentáculos marginales muy finos y largos.',
@@ -165,7 +165,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Actinia equina',
     nombreComun: 'Tomate de mar',
-    subcategoria: 'Fauna marina',
+    subcategoria: 'Cnidarios',
     rasgosClave: [
       'Cnidario antozoo solitario (sin esqueleto) de color rojo intenso brillante, frecuente en rocas intermareales.',
       'Corona retráctil de numerosos tentáculos cortos con una hilera de botones azul brillante (acrorragos) en su base.',
@@ -177,7 +177,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Procambarus clarkii',
     nombreComun: 'Cangrejo rojo americano',
-    subcategoria: 'Invasoras',
+    subcategoria: 'Crustáceos',
     rasgosClave: [
       'Crustáceo decápodo invasor de agua dulce muy extendido en arrozales y marjales valencianos.',
       'Coloración rojo oscuro intenso en adultos con pinzas grandes y alargadas cubiertas de tubérculos espinosos rojizos.',
@@ -189,7 +189,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Trachemys scripta',
     nombreComun: 'Galápago de Florida',
-    subcategoria: 'Invasoras',
+    subcategoria: 'Reptiles',
     rasgosClave: [
       'Quelonio invasor que desplaza al galápago leproso y europeo en humedales mediterráneos.',
       'Inconfundible mancha postocular roja (subespecie elegans) o amarilla en forma de S (scripta) a los lados de la cabeza.',
@@ -265,7 +265,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Taxus baccata',
     nombreComun: 'Tejo',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     rasgosClave: [
       'Gimnosperma dioica muy longeva (presente en tejedas relictas valencianas como la Tinença de Benifassà), altamente tóxica salvo el arilo.',
       'Hojas aciculares planas, blandas, verde oscuro en el haz y verde amarillento en el envés sin bandas blancas, dispuestas en dos filas.',
@@ -277,7 +277,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Pinus sylvestris',
     nombreComun: 'Pino silvestre / albar',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     rasgosClave: [
       'Rasgo inconfundible: corteza del tercio superior del tronco y ramas gruesas de color naranja salmón vivo que se desprende en láminas finas.',
       'Acículas en pares, cortas (3–7 cm), algo retorcidas y de tono verde azulado (glauco).',
@@ -289,7 +289,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Juniperus thurifera',
     nombreComun: 'Sabina albar',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     rasgosClave: [
       'Cupresácea arbórea resistente al frío continental (parameras del Rincón de Ademuz y Sistema Ibérico), con copa cónica o redondeada densa.',
       'Hojas adultas escuamiformes opuestas en 4 filas, con glándula resinosa dorsal marcada.',
@@ -337,7 +337,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Polytrichum commune',
     nombreComun: 'Musgo estrella / Politrico',
-    subcategoria: 'Briófitos',
+    subcategoria: 'Briófitos y pteridófitos',
     rasgosClave: [
       'Briófito (musgo) de gran porte con caulidios erectos que forman almohadillas densas y aspecto estrellado vistos desde arriba.',
       'Filidios estrechos, puntiagudos y rígidos dispuestos helicoidalmente.',
@@ -349,7 +349,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Marchantia polymorpha',
     nombreComun: 'Hepática común',
-    subcategoria: 'Briófitos',
+    subcategoria: 'Briófitos y pteridófitos',
     rasgosClave: [
       'Briófito taloso (hepática) formado por láminas verdes aplanadas con ramificación dicótoma y poros visibles en retícula poligonal.',
       'Copas propagulíferas características (conceptáculos) en la cara superior para reproducción asexual.',
@@ -361,7 +361,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Ailanthus altissima',
     nombreComun: 'Ailanto / Árbol del cielo',
-    subcategoria: 'Invasoras',
+    subcategoria: 'Flora invasora',
     rasgosClave: [
       'Árbol exótico invasor de crecimiento rapidísimo, con hojas compuestas imparipinnadas muy largas (hasta 90 cm).',
       'Foliolos lanceolados con 1–3 dientes glandulares característicos en la base que desprenden olor desagradable al estrujarlos.',
@@ -373,7 +373,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Carpobrotus edulis',
     nombreComun: 'Uña de gato / Bálsamo',
-    subcategoria: 'Invasoras',
+    subcategoria: 'Flora invasora',
     rasgosClave: [
       'Planta suculenta rastrera invasora muy agresiva en dunas y acantilados del litoral mediterráneo.',
       'Hojas carnosas opuestas, ligeramente curvadas y de sección netamente triangular.',
@@ -385,7 +385,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Arundo donax',
     nombreComun: 'Caña común',
-    subcategoria: 'Invasoras',
+    subcategoria: 'Flora invasora',
     rasgosClave: [
       'Gramínea gigante invasora de riberas y acequias valencianas, con cañas huecas leñosas de hasta 5 m de altura.',
       'Hojas anchas, acintadas y verde glaucas dispuestas en dos filas opuestas abrazando el tallo.',
@@ -776,7 +776,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Cianobacterias',
     gruposAceptados: ['Bacterias', 'Estromatolitos', 'Microorganismos', 'Cianofíceas', 'Procariotas'],
     eraGeologica: 'Precámbrico',
-    subcategoria: 'Precámbrico · Cianobacterias',
+    subcategoria: 'Precámbrico y Paleozoico',
     wikimediaCategory: 'Stromatolites',
     sinonimos: ['Estromatolitos'],
     rasgosClave: [
@@ -793,7 +793,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Artrópodos',
     gruposAceptados: ['Trilobites', 'Trilobita', 'Artrópodo'],
     eraGeologica: 'Paleozoico',
-    subcategoria: 'Paleozoico · Artrópodos',
+    subcategoria: 'Precámbrico y Paleozoico',
     wikimediaCategory: 'Trilobita_fossils',
     sinonimos: ['Trilobita', 'Trilobite', 'Calymene', 'Phacops'],
     rasgosClave: [
@@ -810,7 +810,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Cefalópodos',
     gruposAceptados: ['Moluscos', 'Nautiloideos', 'Cefalópodo', 'Molusco'],
     eraGeologica: 'Paleozoico',
-    subcategoria: 'Paleozoico · Cefalópodos',
+    subcategoria: 'Precámbrico y Paleozoico',
     wikimediaCategory: 'Orthoceras',
     sinonimos: ['Ortoceras', 'Nautiloideo'],
     rasgosClave: [
@@ -827,7 +827,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Hemicordados',
     gruposAceptados: ['Graptolites', 'Graptolitos', 'Graptolithina', 'Hemicordado'],
     eraGeologica: 'Paleozoico',
-    subcategoria: 'Paleozoico · Hemicordados',
+    subcategoria: 'Precámbrico y Paleozoico',
     wikimediaCategory: 'Graptolithina',
     sinonimos: ['Graptolito', 'Graptolitos', 'Monograptus', 'Didymograptus'],
     rasgosClave: [
@@ -844,7 +844,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Cefalópodos',
     gruposAceptados: ['Ammonoideos', 'Moluscos', 'Cefalópodo', 'Molusco'],
     eraGeologica: 'Paleozoico',
-    subcategoria: 'Paleozoico · Cefalópodos',
+    subcategoria: 'Precámbrico y Paleozoico',
     wikimediaCategory: 'Goniatitida',
     sinonimos: ['Goniatite', 'Goniatitida'],
     rasgosClave: [
@@ -861,7 +861,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Equinodermos',
     gruposAceptados: ['Crinoideos', 'Crinoidea', 'Equinodermo'],
     eraGeologica: 'Paleozoico',
-    subcategoria: 'Paleozoico · Equinodermos',
+    subcategoria: 'Precámbrico y Paleozoico',
     wikimediaCategory: 'Crinoidea_fossils',
     sinonimos: ['Crinoideo', 'Crinoidea', 'Lirio de mar'],
     rasgosClave: [
@@ -878,7 +878,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Helechos',
     gruposAceptados: ['Pteridofitos', 'Plantas', 'Vegetales', 'Helecho', 'Pteridofitas'],
     eraGeologica: 'Paleozoico',
-    subcategoria: 'Paleozoico · Helechos',
+    subcategoria: 'Precámbrico y Paleozoico',
     wikimediaCategory: 'Pecopteris',
     sinonimos: ['Helecho arborescente', 'Neuropteris', 'Alethopteris'],
     rasgosClave: [
@@ -895,7 +895,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Cnidarios',
     gruposAceptados: ['Corales', 'Antozoos', 'Rugosa', 'Cnidario', 'Tetracoralarios'],
     eraGeologica: 'Paleozoico',
-    subcategoria: 'Paleozoico · Cnidarios',
+    subcategoria: 'Precámbrico y Paleozoico',
     wikimediaCategory: 'Rugosa',
     sinonimos: ['Rugosa', 'Tetracoralario', 'Coral solitario'],
     rasgosClave: [
@@ -912,7 +912,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Braquiópodos',
     gruposAceptados: ['Braquiópodo', 'Brachiopoda'],
     eraGeologica: 'Paleozoico',
-    subcategoria: 'Paleozoico · Braquiópodos',
+    subcategoria: 'Precámbrico y Paleozoico',
     wikimediaCategory: 'Spiriferida',
     sinonimos: ['Spiriferida', 'Espiriférido'],
     rasgosClave: [
@@ -929,7 +929,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Cefalópodos',
     gruposAceptados: ['Ammonoideos', 'Moluscos', 'Cefalópodo', 'Molusco', 'Ammonoidea'],
     eraGeologica: 'Mesozoico',
-    subcategoria: 'Mesozoico · Cefalópodos',
+    subcategoria: 'Mesozoico',
     wikimediaCategory: 'Ammonoidea',
     sinonimos: ['Ammonoidea', 'Ammonite', 'Amonites'],
     rasgosClave: [
@@ -946,7 +946,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Cefalópodos',
     gruposAceptados: ['Belemnoideos', 'Moluscos', 'Cefalópodo', 'Molusco', 'Belemnitida'],
     eraGeologica: 'Mesozoico',
-    subcategoria: 'Mesozoico · Cefalópodos',
+    subcategoria: 'Mesozoico',
     wikimediaCategory: 'Belemnitida',
     sinonimos: ['Belemnite', 'Belemnitida'],
     rasgosClave: [
@@ -963,7 +963,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Braquiópodos',
     gruposAceptados: ['Braquiópodo', 'Brachiopoda'],
     eraGeologica: 'Mesozoico',
-    subcategoria: 'Mesozoico · Braquiópodos',
+    subcategoria: 'Mesozoico',
     wikimediaCategory: 'Terebratulida',
     sinonimos: ['Terebratulida', 'Terebrátula'],
     rasgosClave: [
@@ -980,7 +980,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Bivalvos',
     gruposAceptados: ['Moluscos', 'Lamelibranquios', 'Pelecípodos', 'Bivalvo', 'Molusco'],
     eraGeologica: 'Mesozoico',
-    subcategoria: 'Mesozoico · Bivalvos',
+    subcategoria: 'Mesozoico',
     wikimediaCategory: 'Gryphaea',
     sinonimos: ['Grifea', 'Uña del diablo'],
     rasgosClave: [
@@ -997,7 +997,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Bivalvos',
     gruposAceptados: ['Moluscos', 'Hippuritida', 'Bivalvo', 'Molusco'],
     eraGeologica: 'Mesozoico',
-    subcategoria: 'Mesozoico · Bivalvos',
+    subcategoria: 'Mesozoico',
     wikimediaCategory: 'Hippuritida',
     sinonimos: ['Rudista', 'Hippurites', 'Toucasia', 'Hippuritida'],
     rasgosClave: [
@@ -1014,7 +1014,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Equinoideos',
     gruposAceptados: ['Equinodermos', 'Erizos de mar', 'Equinoideo', 'Equinodermo'],
     eraGeologica: 'Mesozoico',
-    subcategoria: 'Mesozoico · Equinoideos',
+    subcategoria: 'Mesozoico',
     wikimediaCategory: 'Micraster',
     sinonimos: ['Erizo fósil'],
     rasgosClave: [
@@ -1031,7 +1031,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Reptiles',
     gruposAceptados: ['Dinosaurios', 'Vertebrados', 'Icnofósiles', 'Icnofósil', 'Dinosaurio', 'Reptil'],
     eraGeologica: 'Mesozoico',
-    subcategoria: 'Mesozoico · Reptiles',
+    subcategoria: 'Mesozoico',
     wikimediaCategory: 'Dinosaur_footprints',
     sinonimos: ['Icnita', 'Icnitas', 'Huella de dinosaurio'],
     rasgosClave: [
@@ -1048,7 +1048,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Foraminíferos',
     gruposAceptados: ['Protozoos', 'Protoctistas', 'Microfósiles', 'Foraminífero', 'Protistas'],
     eraGeologica: 'Cenozoico',
-    subcategoria: 'Cenozoico · Foraminíferos',
+    subcategoria: 'Cenozoico',
     wikimediaCategory: 'Nummulites',
     sinonimos: ['Nummulite', 'Numulites'],
     rasgosClave: [
@@ -1065,7 +1065,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Equinoideos',
     gruposAceptados: ['Equinodermos', 'Erizos de mar', 'Equinoideo', 'Equinodermo'],
     eraGeologica: 'Cenozoico',
-    subcategoria: 'Cenozoico · Equinoideos',
+    subcategoria: 'Cenozoico',
     wikimediaCategory: 'Clypeaster',
     sinonimos: ['Clipeaster'],
     rasgosClave: [
@@ -1082,7 +1082,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Bivalvos',
     gruposAceptados: ['Moluscos', 'Lamelibranquios', 'Pelecípodos', 'Bivalvo', 'Molusco'],
     eraGeologica: 'Cenozoico',
-    subcategoria: 'Cenozoico · Bivalvos',
+    subcategoria: 'Cenozoico',
     wikimediaCategory: 'Pectinidae_fossils',
     sinonimos: ['Pectínido', 'Vieira fósil', 'Chlamys'],
     rasgosClave: [
@@ -1099,7 +1099,7 @@ export const EXTENDED_CATALOG: Specimen[] = [
     grupo: 'Gasterópodos',
     gruposAceptados: ['Moluscos', 'Gasterópodo', 'Gastropoda', 'Molusco'],
     eraGeologica: 'Cenozoico',
-    subcategoria: 'Cenozoico · Gasterópodos',
+    subcategoria: 'Cenozoico',
     wikimediaCategory: 'Turritella',
     sinonimos: ['Turritela'],
     rasgosClave: [

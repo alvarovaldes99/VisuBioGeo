@@ -60,7 +60,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Pinus canariensis',
     nombreComun: 'Pino canario',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Único pino autóctono español cuyas acículas se agrupan en haces de tres (muy largas, 20–30 cm, finas y colgantes).',
@@ -73,7 +73,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Cedrus deodara',
     nombreComun: 'Cedro del Himalaya',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Gran conífera ornamental de copa cónica con ápice terminal y extremos de ramas claramente péndulos (colgantes).',
@@ -86,7 +86,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Abies alba',
     nombreComun: 'Abeto blanco',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Conífera de corteza gris blanquecina lisa y porte piramidal con ramas en pisos regulares.',
@@ -112,7 +112,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Araucaria araucana',
     nombreComun: 'Araucaria / Pehuén',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Conífera de porte arquitectónico muy simétrico con ramas verticiladas cubiertas completamente por hojas imbricadas.',
@@ -515,7 +515,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Juniperus communis',
     nombreComun: 'Enebro común',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Cupresácea arbustiva de hojas aciculares rígidas punzantes dispuestas en verticilos de tres.',
@@ -528,7 +528,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Larix decidua',
     nombreComun: 'Alerce europeo',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Conífera caducifolia (pierde todas las acículas en otoño tras tornarse amarillo dorado intenso).',
@@ -541,7 +541,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Cupressus arizonica',
     nombreComun: 'Ciprés de Arizona',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Cupresácea de porte cónico denso y característico follaje azul glauco o gris plateado muy aromático (olor resinoso al frotar).',
@@ -554,7 +554,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Picea abies',
     nombreComun: 'Abeto rojo / Pícea de Noruega',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Conífera piramidal de corteza pardo rojiza escamosa y ramas ligeramente arqueadas hacia arriba en las puntas.',
@@ -567,7 +567,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Sequoia sempervirens',
     nombreComun: 'Secuoya roja / Secuoya de costa',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Conífera gigantesca de corteza muy gruesa, fibrosa, esponjosa y de color pardo rojizo.',
@@ -580,7 +580,7 @@ export const QUERCUS_FLORA: Specimen[] = [
     bloque: 'vegetal',
     nombreCientifico: 'Thuja plicata',
     nombreComun: 'Tuya gigante / Cedro rojo occidental',
-    subcategoria: 'Coníferas',
+    subcategoria: 'Gimnospermas',
     apuntesIds: Q,
     rasgosClave: [
       'Cupresácea de ramillas muy aplanadas en abanico con hojas escuamiformes brillantes por el haz y manchas blanquecinas en forma de mariposa o X por el envés.',

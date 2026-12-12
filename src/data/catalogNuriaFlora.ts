@@ -4,12 +4,11 @@ const N = ['nuria'];
 
 function plant(
   subcategoria:
-    | 'Coníferas'
     | 'Gimnospermas'
     | 'Árboles'
     | 'Arbustos'
     | 'Herbáceas y trepadoras'
-    | 'Invasoras',
+    | 'Flora invasora',
   nombreCientifico: string,
   nombreComun: string,
   rasgosClave: string[],
@@ -37,15 +36,15 @@ export const NURIA_FLORA: Specimen[] = [
   // Cupressus arizonica, Ginkgo biloba, Juniperus communis/oxycedrus/phoenicea/thurifera,
   // Larix decidua, Picea abies, Pinus halepensis/pinaster/pinea/sylvestris, Taxus baccata)
   // =========================================================================
-  plant('Coníferas', 'Abies pinsapo', 'Pinsapo', [
+  plant('Gimnospermas', 'Abies pinsapo', 'Pinsapo', [
     'Abeto endémico de las sierras de Málaga y Cádiz con acículas cortas, gruesas, rígidas y dispuestas radialmente en escobilla alrededor de toda la ramilla.',
     'Piñas cilíndricas erectas que se deshacen en el árbol dejando el raquis persistente.',
   ]),
-  plant('Coníferas', 'Cedrus atlantica', 'Cedro del Atlas', [
+  plant('Gimnospermas', 'Cedrus atlantica', 'Cedro del Atlas', [
     'Conífera de copa piramidal con acículas cortas azulado-glaucas o verdes agrupadas en densos ramilletes sobre braquiblastos.',
     'Piñas erectas en forma de tonel achatado en el ápice; ramillas terminales erguidas (no colgantes como C. deodara).',
   ]),
-  plant('Coníferas', 'Cupressus sempervirens', 'Ciprés común', [
+  plant('Gimnospermas', 'Cupressus sempervirens', 'Ciprés común', [
     'Conífera de porte estrecho columnar (o extendido) con hojas escuamiformes verde oscuro fuertemente imbricadas.',
     'Gálbulos leñosos globosos (2–4 cm) formados por escamas poligonales peltadas con pequeño mucrón central.',
   ]),
@@ -53,31 +52,31 @@ export const NURIA_FLORA: Specimen[] = [
     'Arbusto gimnospermo dioico de tallos verdes fotosintéticos articulados y muy quebradizos (aspecto de equiseto), con hojas reducidas a minúsculas escamas.',
     'Pseudobayas carnosas rojo vivo en los ejemplares femeninos; típica de matorrales cálidos mediterráneos.',
   ]),
-  plant('Coníferas', 'Pinus nigra', 'Pino laricio / Pino salgareño', [
+  plant('Gimnospermas', 'Pinus nigra', 'Pino laricio / Pino salgareño', [
     'Pino de montaña con corteza gris plateada muy característica y acículas de 2 en 2, largas (10–16 cm) y flexibles de color verde oscuro.',
     'Piñas medianas (5–8 cm) casi sentadas con escudetes amarillentos brillantes y ombligo oscuro.',
   ], ['Pinus nigra subsp. salzmannii']),
-  plant('Coníferas', 'Pinus radiata', 'Pino insigne / de Monterrey', [
+  plant('Gimnospermas', 'Pinus radiata', 'Pino insigne / de Monterrey', [
     'Pino de repoblación de rápido crecimiento con acículas reunidas en grupos de TRES (carácter clave frente a los pinos ibéricos de 2 en 2).',
     'Piñas grandes, gruesas, fuertemente asimétricas y persistentes en las ramas durante años.',
   ]),
-  plant('Coníferas', 'Pinus uncinata', 'Pino negro (pirenaico)', [
+  plant('Gimnospermas', 'Pinus uncinata', 'Pino negro (pirenaico)', [
     'Pino de alta montaña pirenaica de copa cónica oscura y acículas cortas y rígidas de 2 en 2.',
     'Piñas asimétricas con escamas basales provistas de una apófisis prominente recurvada en gancho hacia atrás.',
   ], ['Pinus mugo subsp. uncinata']),
-  plant('Coníferas', 'Pseudotsuga menziesii', 'Abeto de Douglas', [
+  plant('Gimnospermas', 'Pseudotsuga menziesii', 'Abeto de Douglas', [
     'Gran conífera de acículas planas suaves y flexibles que desprenden agradable olor cítrico al frotarlas.',
     'Piñas colgantes absolutamente inconfundibles por sus brácteas trífidas sobresalientes en forma de «cola y patitas de ratón».',
   ]),
-  plant('Coníferas', 'Sequoiadendron giganteum', 'Secuoya gigante', [
+  plant('Gimnospermas', 'Sequoiadendron giganteum', 'Secuoya gigante', [
     'Árbol colosal de corteza fibrosa pardo rojiza muy gruesa y esponjosa.',
     'Hojas cortas escuamiformes/punzantes dispuestas helicoidalmente (en cordón) y piñas ovoides leñosas (5–8 cm).',
   ]),
-  plant('Coníferas', 'Tetraclinis articulata', 'Araar / Sabina de Cartagena', [
+  plant('Gimnospermas', 'Tetraclinis articulata', 'Araar / Sabina de Cartagena', [
     'Cupresácea relíctica iberoafricana (Sierra de Cartagena) con ramillas planas articuladas de hojas escuamiformes en verticilos de cuatro.',
     'Gálbulos tetrágonos leñosos inconfundibles de solo 4 valvas que se abren en cruz.',
   ]),
-  plant('Coníferas', 'Platycladus orientalis', 'Tuya oriental / Árbol de la vida', [
+  plant('Gimnospermas', 'Platycladus orientalis', 'Tuya oriental / Árbol de la vida', [
     'Cupresácea ornamental de ramillas aplanadas dispuestas en planos estrictamente verticales (como hojas de un libro).',
     'Gálbulos azulados y luego leñosos con escamas provistas de característicos ganchos recurvados.',
   ], ['Thuja orientalis']),
@@ -349,7 +348,7 @@ export const NURIA_FLORA: Specimen[] = [
     'Arbusto gipsófilo ibérico muy característico de hojas carnosas trifoliadas glaucas con foliolos estrechos terminados en 3 dientecitos.',
     'Flores rosadas papilionáceas llamativas en verano.',
   ]),
-  plant('Invasoras', 'Opuntia ficus-indica', 'Chumbera / Nopal', [
+  plant('Flora invasora', 'Opuntia ficus-indica', 'Chumbera / Nopal', [
     'Cactácea invasora arborescente formada por palas (cladodios) carnosas ovales verdes con areolas portadoras de gloquidios y espinas.',
     'Flores amarillas grandes en el borde superior de las palas y frutos (higos chumbos) espinosos anaranjados o rojizos.',
   ], ['Opuntia maxima']),
@@ -389,7 +388,7 @@ export const NURIA_FLORA: Specimen[] = [
     'Arbusto siempreverde de alta montaña pirenaica con hojas coriáceas verde oscuro en el haz y envés cubierto de escamas pardo-herrumbre inconfundibles.',
     'Racimos terminales de vistosas flores acampanadas rosa fucsia intenso.',
   ]),
-  plant('Invasoras', 'Ricinus communis', 'Ricino / Higuera infernal', [
+  plant('Flora invasora', 'Ricinus communis', 'Ricino / Higuera infernal', [
     'Arbusto invasor de zonas cálidas con grandes hojas palmeado-lobuladas peltadas (7–11 lóbulos dentados) a menudo rojizas.',
     'Cápsulas globosas cubiertas de púas blandas que contienen semillas jaspeadas muy tóxicas (ricina).',
   ]),
@@ -493,11 +492,11 @@ export const NURIA_FLORA: Specimen[] = [
     'Arbusto siempreverde típico de encinares húmedos con hojas opuestas ovadas, coriáceas, enteras y verde oscuro.',
     'Corimbos invernales de capullos rosados y flores blancas seguidos de drupas ovoides azul metálico oscuro.',
   ]),
-  plant('Invasoras', 'Agave americana', 'Pita / Ágave', [
+  plant('Flora invasora', 'Agave americana', 'Pita / Ágave', [
     'Gran roseta basal suculenta invasora de hojas enormes carnosas gris azuladas con gruesas espinas marginales y fuerte espina apical.',
     'Produce un único escapo floral gigantesco (hasta 8–10 m) en forma de candelabro antes de morir la roseta.',
   ]),
-  plant('Invasoras', 'Nicotiana glauca', 'Tabaco moruno / Gandul', [
+  plant('Flora invasora', 'Nicotiana glauca', 'Tabaco moruno / Gandul', [
     'Arbusto invasor de solares y ramblas con hojas alternas ovadas, lisas, glaucas (azuladas) y pecioladas.',
     'Racimos colgantes de flores tubulares estrechas de color amarillo limón.',
   ]),
@@ -613,7 +612,7 @@ export const NURIA_FLORA: Specimen[] = [
     'Pequeña leguminosa perenne de matorrales secos del SE ibérico con hojas imparipinnadas plateadas.',
     'Racimos de flores rosadas estriadas de púrpura y legumbres cortas espinulosas.',
   ]),
-  plant('Invasoras', 'Oxalis pes-caprae', 'Vinagreta / Agrios', [
+  plant('Flora invasora', 'Oxalis pes-caprae', 'Vinagreta / Agrios', [
     'Hierba bulbosa invasora de huertos y cunetas mediterráneas con hojas trifoliadas acorazonadas («tréboles») a menudo moteadas de oscuro.',
     'Umbelas de flores amarillo limón brillante acampanadas que florecen masivamente en invierno-primavera.',
   ]),

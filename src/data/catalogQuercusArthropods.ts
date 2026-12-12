@@ -93,7 +93,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Limulus polyphemus',
     nombreComun: 'Cangrejo cacerola / Limulus',
-    subcategoria: 'Quelicerados',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Quelicerado marino xifosuro (“fósil viviente”) con prosoma grande abombado en forma de herradura y un par de ojos compuestos laterales.',
@@ -106,7 +106,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Buthus occitanus',
     nombreComun: 'Escorpión amarillo común / Alacrán',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Escorpión mediterráneo de color amarillo pajizo a ocre, con el mesosoma algo más oscuro y carenas dorsales muy marcadas (patrón en lira).',
@@ -119,7 +119,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Centruroides nigrescens',
     nombreComun: 'Escorpión negro / Centruroides',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Escorpión bútido de gran tamaño y coloración negra o pardo muy oscura uniforme.',
@@ -132,7 +132,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Ixodes ricinus',
     nombreComun: 'Garrapata común',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Ácaro ixódido hematófago con cuerpo globoso sin segmentación aparente y escudo dorsal (escuto) oscuro en la parte anterior.',
@@ -145,7 +145,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Phalangium opilio',
     nombreComun: 'Opilión / Araña patuda',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Arácnido opilión con prosoma y opistosoma ampliamente fusionados (sin cintura o pedicelo, a diferencia de las arañas).',
@@ -158,7 +158,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Gluvia dorsalis',
     nombreComun: 'Araña camello ibérica / Solífugo',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Solífugo endémico ibérico con quelíceros enormes en forma de pinza vertical, dirigidos hacia delante.',
@@ -171,7 +171,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Eresus sp.',
     nombreComun: 'Araña mariquita',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Araña robusta de aspecto aterciopelado con marcado dimorfismo sexual: el macho presenta el opistosoma rojo escarlata con 4 puntos negros (aspecto de mariquita).',
@@ -184,7 +184,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Araneus diadematus',
     nombreComun: 'Araña de jardín / Araña de la cruz',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Araneido orbicular con abdomen globoso de color variable (amarillento, ocre o pardo oscuro) marcado por una inconfundible cruz blanca dorsal formada por manchas.',
@@ -197,7 +197,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Dysdera crocata',
     nombreComun: 'Araña roja / Araña cazadora de cochinillas',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Araña de seis ojos agrupados en semicírculo, con prosoma y patas de color rojo anaranjado intenso y brillante.',
@@ -210,7 +210,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Argiope bruennichi',
     nombreComun: 'Araña avispa / Araña tigre',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Hembra grande de abdomen ovalado liso (sin lóbulos) con llamativo bandeado transversal amarillo vivo, blanco y negro.',
@@ -223,7 +223,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Argiope lobata',
     nombreComun: 'Araña lobulada',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Hembra grande inconfundible por su abdomen ancho, aplanado y fuertemente festoneado en lóbulos laterales.',
@@ -236,7 +236,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Latrodectus tredecimguttatus',
     nombreComun: 'Viuda negra mediterránea',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Terídido de abdomen muy globoso y brillante de color negro azabache adornado con hasta 13 manchas rojo anaranjadas (a veces con halo claro).',
@@ -249,7 +249,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Lycosa hispanica',
     nombreComun: 'Tarántula ibérica / Araña lobo',
-    subcategoria: 'Arácnidos',
+    subcategoria: 'Arácnidos y quelicerados',
     apuntesIds: Q,
     rasgosClave: [
       'Gran licósido ibérico robusto de color pardo grisáceo con diseño dorsal radiado en el prosoma y manchas oscuras en el abdomen.',
@@ -1231,7 +1231,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Lepisma saccharina',
     nombreComun: 'Pececillo de plata',
-    subcategoria: 'Insectos · Zygentoma',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Insecto áptero primitivo (sin alas) de cuerpo aplanado y fusiforme recubierto de escamas gris plateadas brillantes.',
@@ -1274,7 +1274,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Chrysoperla carnea',
     nombreComun: 'Crisopa verde',
-    subcategoria: 'Insectos · Neurópteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Neuróptero delicado de cuerpo verde pálido, largas antenas filiformes y ojos compuestos con brillo dorado metálico.',
@@ -1287,7 +1287,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Myrmeleon formicarius',
     nombreComun: 'Hormiga león',
-    subcategoria: 'Insectos · Neurópteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Adulto de aspecto similar a un caballito del diablo, pero distinguible por sus antenas cortas y claramente engrosadas en maza y vuelo torpe crepuscular.',
@@ -1383,7 +1383,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Iris oratoria',
     nombreComun: 'Mantis mediterránea / Iris',
-    subcategoria: 'Insectos · Mantodeos',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Mantis mediana verde o parda de pronoto más corto que Mantis religiosa y sin manchas negras en la cara interna de las coxas anteriores.',
@@ -1396,7 +1396,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Empusa pennata',
     nombreComun: 'Empusa / Mantis palo',
-    subcategoria: 'Insectos · Mantodeos',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Mantodeo mediterráneo de aspecto estilizado inconfundible por la prolongación cónica puntiaguda (“mitra” o corona) sobre la cabeza.',
@@ -1409,7 +1409,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Blatta orientalis',
     nombreComun: 'Cucaracha negra / Cucaracha oriental',
-    subcategoria: 'Insectos · Blatodeos',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Blatodeo robusto de color negro brillante o pardo muy oscuro uniforme (sin mancha amarillenta en el pronoto).',
@@ -1422,7 +1422,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Periplaneta americana',
     nombreComun: 'Cucaracha americana / Cucaracha roja',
-    subcategoria: 'Insectos · Blatodeos',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Gran cucaracha (3,5–4,5 cm) de color pardo rojizo brillante y patas espinosas largas.',
@@ -1435,7 +1435,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Reticulitermes lucifugus',
     nombreComun: 'Termita subterránea europea',
-    subcategoria: 'Insectos · Isópteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Insecto social xilófago de cuerpo blando sin cintura estrecha (a diferencia de las hormigas) y antenas moniliformes (arrosariadas) rectas.',
@@ -1448,7 +1448,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Pulex irritans',
     nombreComun: 'Pulga común',
-    subcategoria: 'Insectos · Sifonápteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Insecto ectoparásito hematófago áptero (2–3 mm), fuertemente comprimido lateralmente y de color pardo rojizo brillante.',
@@ -1461,7 +1461,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Pediculus humanus',
     nombreComun: 'Piojo humano',
-    subcategoria: 'Insectos · Ftirápteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Anopluro (piojo chupador) áptero, aplanado dorsoventralmente y de color blanco grisáceo translúcido (2–3,5 mm).',
@@ -1474,7 +1474,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Menopon gallinae',
     nombreComun: 'Piojo masticador de las gallinas',
-    subcategoria: 'Insectos · Ftirápteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Malófago (piojo masticador) ectoparásito de aves, de color amarillento pálido y cuerpo ovalado aplanado (~2 mm).',
@@ -1487,7 +1487,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Phryganea grandis',
     nombreComun: 'Frigánea gigante / Tricóptero',
-    subcategoria: 'Insectos · Tricópteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Gran tricóptero de aspecto similar a una polilla pero con alas recubiertas de pelos finos (no escamas) dispuestas en tejadillo empinado.',
@@ -1500,7 +1500,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Ephemera danica',
     nombreComun: 'Efímera común / Mosca de mayo',
-    subcategoria: 'Insectos · Efemerópteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Efemeróptero grande y esbelto con alas triangulares membranosas moteadas de oscuro que mantiene verticales sobre el dorso en reposo (las posteriores mucho menores).',
@@ -1513,7 +1513,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Perla grandis',
     nombreComun: 'Mosca de las piedras / Plecóptero',
-    subcategoria: 'Insectos · Plecópteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Plecóptero robusto de cuerpo aplanado pardo amarillento con largas antenas filiformes y dos cercos caudales prominentes.',
@@ -1526,7 +1526,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Forficula auricularia',
     nombreComun: 'Tijereta común',
-    subcategoria: 'Insectos · Dermápteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Dermáptero pardo rojizo brillante de cuerpo alargado con élitros muy cortos (tegminas) que dejan asomar un pequeño lóbulo de las alas membranosas plegadas.',
@@ -1539,7 +1539,7 @@ export const QUERCUS_ARTHROPODS: Specimen[] = [
     bloque: 'animal',
     nombreCientifico: 'Labidura riparia',
     nombreComun: 'Tijereta gigante de la arena',
-    subcategoria: 'Insectos · Dermápteros',
+    subcategoria: 'Insectos · Otros órdenes',
     apuntesIds: Q,
     rasgosClave: [
       'Dermáptero grande (hasta 3 cm) claramente más pálido que Forficula auricularia, de color arena amarillento con bandas longitudinales pardas.',

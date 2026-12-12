@@ -190,15 +190,15 @@ export function CatalogCsvView({
       subcategoria:
         subcategoria.trim() ||
         (bloque === 'mineral'
-          ? isSilicate
-            ? `${clase} · ${subclase}`
-            : clase
+          ? clase
           : bloque === 'roca'
             ? `${tipo} · ${subtipo}`
             : bloque === 'fosil'
-              ? `${eraGeologica} · ${grupo}`
+              ? eraGeologica === 'Precámbrico' || eraGeologica === 'Paleozoico'
+                ? 'Precámbrico y Paleozoico'
+                : eraGeologica
               : bloque === 'anatomia'
-                ? 'Osteología y anatomía comparada'
+                ? 'Osteología y dentición'
                 : 'General'),
       rasgosClave: rasgos,
       ...(isBio
@@ -521,7 +521,7 @@ export function CatalogCsvView({
                       bloque === 'animal'
                         ? 'Aves, Mamíferos, Insectos · Coleópteros...'
                         : bloque === 'vegetal'
-                          ? 'Árboles, Arbustos, Coníferas...'
+                          ? 'Árboles, Arbustos, Gimnospermas...'
                           : bloque === 'hongo'
                             ? 'Basidiomicetos, Ascomicetos...'
                             : bloque === 'liquen'
@@ -578,7 +578,7 @@ export function CatalogCsvView({
                     type="text"
                     value={subcategoria}
                     onChange={(e) => setSubcategoria(e.target.value)}
-                    placeholder="Osteología humana y comparada, Histología..."
+                    placeholder="Osteología y dentición, Anatomía comparada..."
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-600/30 focus:border-sky-600"
                   />
                 </div>

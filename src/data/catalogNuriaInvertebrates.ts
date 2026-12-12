@@ -503,11 +503,11 @@ export const NURIA_CRUSTACEANS: Specimen[] = [
 
 export const NURIA_INSECTS: Specimen[] = [
   // 19 insectos nuevos (los otros 44 del PDF ya existen en el catálogo y se etiquetan con 'nuria')
-  inv('Insectos · Fásmidos', 'Bacillus rossius', 'Insecto palo mediterráneo', [
+  inv('Insectos · Otros órdenes', 'Bacillus rossius', 'Insecto palo mediterráneo', [
     'Fásmido áptero extraordinariamente alargado y delgado con mimetismo perfecto de ramita verde o parda.',
     'Antenas muy cortas (diferencia clave frente a otros fásmidos) y patas finísimas que estira hacia delante al quedarse inmóvil.',
   ], ['Bacillus rossii']),
-  inv('Insectos · Blatodeos', 'Blattella germanica', 'Cucaracha rubia / alemana', [
+  inv('Insectos · Otros órdenes', 'Blattella germanica', 'Cucaracha rubia / alemana', [
     'Pequeña cucaracha doméstica (1–1,5 cm) de color pardo amarillento claro y alas completas.',
     'Rasgo diagnóstico inconfundible: dos nítidas franjas longitudinales negras paralelas sobre el pronoto.',
   ]),
@@ -563,11 +563,11 @@ export const NURIA_INSECTS: Specimen[] = [
     'Chinche acuática depredadora inconfundible por nadar siempre BOCA ARRIBA (dorso hacia el fondo) con largas patas traseras en remo.',
     'Élitros crema-amarillentos con pequeñas motas oscuras en el borde y vientre plateado por burbuja de aire.',
   ]),
-  inv('Insectos · Mecópteros', 'Panorpa communis', 'Mosca escorpión común', [
+  inv('Insectos · Otros órdenes', 'Panorpa communis', 'Mosca escorpión común', [
     'Mecóptero inconfundible con cabeza prolongada en un rostro alargado hacia abajo y cuatro alas membranosas moteadas de negro.',
     'El macho lleva el extremo rojizo del abdomen curvado hacia arriba imitando el aguijón de un escorpión (totalmente inofensivo).',
   ]),
-  inv('Insectos · Arqueognatos', 'Petrobius maritimus', 'Arqueognato litoral', [
+  inv('Insectos · Otros órdenes', 'Petrobius maritimus', 'Arqueognato litoral', [
     'Insecto primitivo áptero de rocas costeras de cuerpo arqueado cubierto de escamas grises brillantes.',
     'Grandes ojos compuestos contiguos y tres largos filamentos caudales (el central mucho más largo), capaz de dar pequeños saltos.',
   ]),

@@ -1130,7 +1130,7 @@ export const QUERCUS_ANATOMY: Specimen[] = [
     bloque: 'anatomia',
     nombre: 'Vértebra atlas',
     nombreComun: 'Primera vértebra cervical (C1 · Atlas)',
-    subcategoria: 'Osteología humana y comparada',
+    subcategoria: 'Osteología y dentición',
     wikimediaCategory: 'Atlas_(anatomy)',
     apuntesIds: Q,
     rasgosClave: [
@@ -1158,7 +1158,7 @@ export const QUERCUS_ANATOMY: Specimen[] = [
     bloque: 'anatomia',
     nombre: 'Hueso calcáneo',
     nombreComun: 'Hueso del talón (tarso)',
-    subcategoria: 'Osteología humana y comparada',
+    subcategoria: 'Osteología y dentición',
     wikimediaCategory: 'Calcaneus',
     apuntesIds: Q,
     rasgosClave: [
@@ -1172,7 +1172,7 @@ export const QUERCUS_ANATOMY: Specimen[] = [
     bloque: 'anatomia',
     nombre: 'Tejido óseo esponjoso',
     nombreComun: 'Hueso trabecular / esponjoso',
-    subcategoria: 'Histología',
+    subcategoria: 'Histología y organografía',
     wikimediaCategory: 'Cancellous_bone',
     apuntesIds: Q,
     rasgosClave: [
@@ -1200,7 +1200,7 @@ export const QUERCUS_ANATOMY: Specimen[] = [
     bloque: 'anatomia',
     nombre: 'Corte de encéfalo',
     nombreComun: 'Sección anatómica de encéfalo de mamífero',
-    subcategoria: 'Organografía',
+    subcategoria: 'Histología y organografía',
     wikimediaCategory: 'Human_brain_sections',
     apuntesIds: Q,
     rasgosClave: [
@@ -1228,7 +1228,7 @@ export const QUERCUS_ANATOMY: Specimen[] = [
     bloque: 'anatomia',
     nombre: 'Esternón',
     nombreComun: 'Hueso impar anterior del tórax',
-    subcategoria: 'Osteología humana y comparada',
+    subcategoria: 'Osteología y dentición',
     wikimediaCategory: 'Sternum',
     apuntesIds: Q,
     rasgosClave: [

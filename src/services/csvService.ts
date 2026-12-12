@@ -115,7 +115,7 @@ export function generateTemplateCsv(): string {
       id: 'tpl-mineral',
       bloque: 'mineral',
       nombreComun: 'Turmalina negra (chorlo)',
-      subcategoria: 'Silicatos · Ciclosilicatos',
+      subcategoria: 'Silicatos',
       nombre: 'Turmalina',
       clase: 'Silicatos',
       subclase: 'Ciclosilicatos',
@@ -143,7 +143,7 @@ export function generateTemplateCsv(): string {
       id: 'tpl-fosil',
       bloque: 'fosil',
       nombreComun: 'Ceratites',
-      subcategoria: 'Mesozoico · Cefalópodos',
+      subcategoria: 'Mesozoico',
       nombre: 'Ceratites',
       grupo: 'Cefalópodos',
       eraGeologica: 'Mesozoico',
@@ -157,7 +157,7 @@ export function generateTemplateCsv(): string {
       id: 'tpl-anatomia',
       bloque: 'anatomia',
       nombreComun: 'Vértebra axis (C2)',
-      subcategoria: 'Osteología humana y comparada',
+      subcategoria: 'Osteología y dentición',
       nombre: 'Vértebra axis',
       wikimediaCategory: 'Axis_(anatomy)',
       apuntesIds: ['quercus'],
@@ -440,15 +440,15 @@ export function parseAndValidateCsv(csvText: string, existingCatalog: Specimen[]
       subcategoria:
         subcategoria ||
         (bloque === 'mineral'
-          ? subclase
-            ? `${clase} · ${subclase}`
-            : clase
+          ? clase
           : bloque === 'roca'
             ? `${parsedRock} · ${subtipo}`
             : bloque === 'fosil'
-              ? `${parsedEra} · ${grupo}`
+              ? parsedEra === 'Precámbrico' || parsedEra === 'Paleozoico'
+                ? 'Precámbrico y Paleozoico'
+                : parsedEra || 'General'
               : bloque === 'anatomia'
-                ? 'Osteología y anatomía comparada'
+                ? 'Osteología y dentición'
                 : 'General'),
       rasgosClave:
         rasgosClave.length > 0
