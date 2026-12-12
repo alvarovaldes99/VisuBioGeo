@@ -5,6 +5,11 @@ import {
   QUERCUS_NEW_SPECIMENS,
   QUERCUS_NOTE_ID,
 } from './catalogQuercus';
+import {
+  NURIA_EXISTING_BASE_IDS,
+  NURIA_NEW_SPECIMENS,
+  NURIA_NOTE_ID,
+} from './catalogNuria';
 
 const CORE_CATALOG: Specimen[] = [
   // =========================================================================
@@ -1264,7 +1269,7 @@ const CORE_CATALOG: Specimen[] = [
     subtipo: 'Detrítica',
     subcategoria: 'Sedimentaria · Detrítica',
     wikimediaCategory: 'Shale',
-    sinonimos: ['Arcillita', 'Limolita'],
+    sinonimos: ['Arcillita', 'Pizarra arcillosa'],
     rasgosClave: [
       'Roca detrítica de grano muy fino (<0,063 mm), imperceptible a simple vista y de tacto suave.',
       'Frecuente fisilidad o laminación fina paralela a la estratificación (aspecto hojoso mate).',
@@ -1396,7 +1401,7 @@ const CORE_CATALOG: Specimen[] = [
   },
 ];
 
-const BASE_WITH_NOTES: Specimen[] = [...CORE_CATALOG, ...EXTENDED_CATALOG].map((sp) => {
+const BASE_WITH_QUERCUS: Specimen[] = [...CORE_CATALOG, ...EXTENDED_CATALOG].map((sp) => {
   if (!QUERCUS_EXISTING_BASE_IDS.has(sp.id)) return sp;
   const existingNotes = sp.apuntesIds || [];
   const nextNotes = existingNotes.includes(QUERCUS_NOTE_ID)
@@ -1405,5 +1410,16 @@ const BASE_WITH_NOTES: Specimen[] = [...CORE_CATALOG, ...EXTENDED_CATALOG].map((
   return { ...sp, apuntesIds: nextNotes };
 });
 
-export const INITIAL_CATALOG: Specimen[] = [...BASE_WITH_NOTES, ...QUERCUS_NEW_SPECIMENS];
+const COMBINED_BEFORE_NURIA: Specimen[] = [...BASE_WITH_QUERCUS, ...QUERCUS_NEW_SPECIMENS].map(
+  (sp) => {
+    if (!NURIA_EXISTING_BASE_IDS.has(sp.id)) return sp;
+    const existingNotes = sp.apuntesIds || [];
+    const nextNotes = existingNotes.includes(NURIA_NOTE_ID)
+      ? existingNotes
+      : [...existingNotes, NURIA_NOTE_ID];
+    return { ...sp, apuntesIds: nextNotes };
+  }
+);
+
+export const INITIAL_CATALOG: Specimen[] = [...COMBINED_BEFORE_NURIA, ...NURIA_NEW_SPECIMENS];
 

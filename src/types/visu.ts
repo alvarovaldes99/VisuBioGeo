@@ -22,6 +22,7 @@ export type NoteFilterValue = 'all' | 'any_notes' | string;
 
 export const BUILTIN_NOTE_SOURCES: StudyNoteSource[] = [
   { id: 'quercus', label: 'Apuntes Quercus' },
+  { id: 'nuria', label: 'Apuntes Nuria' },
 ];
 
 export interface Specimen {
@@ -300,8 +301,10 @@ export const FOSSIL_GROUPS = [
   'Equinodermos',
   'Foraminíferos',
   'Cnidarios',
+  'Poríferos',
   'Hemicordados',
   'Helechos',
+  'Plantas',
   'Reptiles',
   'Cianobacterias',
 ] as const;
