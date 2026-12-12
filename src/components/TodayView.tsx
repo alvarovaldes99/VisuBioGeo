@@ -21,6 +21,7 @@ import {
   computeStudyPlanSnapshot,
   DAILY_NEW_GOAL_OPTIONS,
   LiveStudyUnit,
+  makePinnedUnitKey,
 } from '../services/studyPlanService';
 import {
   ALL_BLOCKS,
@@ -110,7 +111,6 @@ export function TodayView({
     if (batchCount <= 0) return;
 
     const lockedIds = unit.unseenSpecimens.slice(0, batchCount).map((sp) => sp.id);
-    onUpdateStudyPlan({ activeUnitKey: unit.key });
     onLaunchMemory({
       queueFilter: 'new',
       noteFilter: studyPlan.planNoteFilter,
@@ -569,9 +569,19 @@ export function TodayView({
 
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <span>Tema activo</span>
+                    <span>
+                      {snapshot.activeUnitIsPinned ? 'Tema fijado' : 'Rotación diaria'}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span>{BLOCK_LABELS[activeUnit.bloque]}</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                      {BLOCK_LABELS[activeUnit.bloque]}
+                    </span>
+                    {!snapshot.activeUnitIsPinned && snapshot.nextRotationBlock && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>Mañana: {BLOCK_LABELS[snapshot.nextRotationBlock]}</span>
+                      </>
+                    )}
                     {activeUnit.hasNewAdditions && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -660,13 +670,24 @@ export function TodayView({
                     Primero verás las {recommendedBatchCount} fichas con sus fotos y luego las
                     practicarás en Test (repitiendo fallos).
                   </span>
-                  <button
-                    type="button"
-                    onClick={scrollToRoadmap}
-                    className="font-medium text-sky-700 dark:text-sky-400 hover:underline cursor-pointer whitespace-nowrap"
-                  >
-                    Cambiar tema
-                  </button>
+                  <div className="flex items-center gap-3 whitespace-nowrap">
+                    {snapshot.activeUnitIsPinned && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateStudyPlan({ activeUnitKey: null })}
+                        className="font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                      >
+                        Volver a rotación diaria
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={scrollToRoadmap}
+                      className="font-medium text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                    >
+                      Cambiar tema
+                    </button>
+                  </div>
                 </div>
               </>
             ) : (
@@ -926,7 +947,7 @@ export function TodayView({
                                 </span>
                                 {isActive && (
                                   <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-400">
-                                    · Tema activo
+                                    · {snapshot.activeUnitIsPinned ? 'Tema fijado' : 'Toca hoy'}
                                   </span>
                                 )}
                                 {u.hasNewAdditions && (
@@ -972,13 +993,25 @@ export function TodayView({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                              {u.unseenCount > 0 && !isActive && (
+                              {u.unseenCount > 0 && (!isActive || !snapshot.activeUnitIsPinned) && (
                                 <button
                                   type="button"
-                                  onClick={() => onUpdateStudyPlan({ activeUnitKey: u.key })}
+                                  onClick={() =>
+                                    onUpdateStudyPlan({ activeUnitKey: makePinnedUnitKey(u.key) })
+                                  }
                                   className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-sky-600 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                                 >
                                   Fijar tema
+                                </button>
+                              )}
+
+                              {isActive && snapshot.activeUnitIsPinned && (
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateStudyPlan({ activeUnitKey: null })}
+                                  className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 px-2.5 py-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300 transition-colors cursor-pointer"
+                                >
+                                  Soltar tema
                                 </button>
                               )}
 

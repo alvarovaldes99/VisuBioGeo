@@ -107,7 +107,7 @@ export function StudyGuideModal({ open, onClose }: StudyGuideModalProps) {
                       <span>Practicar esas N</span>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                      Primero ves las especies nuevas del tema y acto seguido las practicas.
+                      Cada día rota entre Biología y Geología siguiendo la subcategoría en curso de cada bloque.
                     </p>
                   </div>
                 </div>

@@ -8,11 +8,44 @@ import {
   SpecimenBlock,
   StudyPlanPrefs,
 } from '../types/visu';
+import { getOfficialPrimaryName } from './gradingService';
 import { isSpecimenDueOrFailed, isSpecimenFailed, isSpecimenNew } from './leitnerService';
 
 export const CURRENT_GUIDE_VERSION = 1;
 
 export const DAILY_NEW_GOAL_OPTIONS: DailyNewGoal[] = [5, 10, 15, 20];
+
+/**
+ * Interleaved Biology ↔ Geology rotation order so daily new batches alternate
+ * naturally across domains instead of spending weeks on a single block.
+ */
+export const BLOCK_ROTATION_ORDER: SpecimenBlock[] = [
+  'animal',
+  'mineral',
+  'vegetal',
+  'roca',
+  'hongo',
+  'fosil',
+  'liquen',
+  'anatomia',
+  'alga',
+];
+
+const MANUAL_PIN_PREFIX = 'pin::';
+
+export function makePinnedUnitKey(unitKey: string): string {
+  const clean = unitKey.trim();
+  if (!clean) return '';
+  return clean.startsWith(MANUAL_PIN_PREFIX) ? clean : `${MANUAL_PIN_PREFIX}${clean}`;
+}
+
+export function extractPinnedUnitKey(rawKey: string | null): string | null {
+  if (!rawKey) return null;
+  const clean = rawKey.trim();
+  if (!clean.startsWith(MANUAL_PIN_PREFIX)) return null;
+  const unwrapped = clean.slice(MANUAL_PIN_PREFIX.length).trim();
+  return unwrapped.length > 0 ? unwrapped : null;
+}
 
 export function getLocalDateKey(now = Date.now()): string {
   const d = new Date(now);
@@ -20,6 +53,11 @@ export function getLocalDateKey(now = Date.now()): string {
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getLocalDayIndex(now = Date.now()): number {
+  const d = new Date(now);
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
 }
 
 export function getStartOfLocalDayMs(now = Date.now()): number {
@@ -155,8 +193,20 @@ export interface StudyPlanSnapshot {
   units: LiveStudyUnit[];
   blocks: LiveBlockSummary[];
   activeUnit: LiveStudyUnit | null;
+  activeUnitIsPinned: boolean;
+  rotationBlocks: SpecimenBlock[];
+  nextRotationBlock: SpecimenBlock | null;
   unitsWithNewAdditions: LiveStudyUnit[];
   daysSinceLastExam: number | null;
+}
+
+function pickFocusUnitForBlock(blkUnits: LiveStudyUnit[]): LiveStudyUnit | null {
+  return (
+    blkUnits.find((u) => u.hasNewAdditions && u.unseenCount > 0) ??
+    blkUnits.find((u) => u.status === 'in_progress' && u.unseenCount > 0) ??
+    blkUnits.find((u) => u.unseenCount > 0) ??
+    null
+  );
 }
 
 /**
@@ -237,6 +287,13 @@ export function computeStudyPlanSnapshot(
         if (isSpecimenFailed(rec)) failedCount += 1;
       }
     }
+
+    // Keep strictly alphabetical order by official name regardless of whether a specimen came from base or additions
+    unseenList.sort((a, b) =>
+      getOfficialPrimaryName(a).localeCompare(getOfficialPrimaryName(b), 'es', {
+        sensitivity: 'base',
+      })
+    );
 
     const total = bucket.specimens.length;
     const unseenCount = unseenList.length;
@@ -320,26 +377,42 @@ export function computeStudyPlanSnapshot(
   const orderedUnits = blocks.flatMap((b) => b.units);
   const unitsWithNewAdditions = orderedUnits.filter((u) => u.hasNewAdditions);
 
+  // Build daily Bio ↔ Geo rotation across blocks that still have unseen specimens
+  const blocksWithUnseen = new Set(blocks.filter((b) => b.unseenCount > 0).map((b) => b.bloque));
+  const rotationBlocks = BLOCK_ROTATION_ORDER.filter((b) => blocksWithUnseen.has(b));
+  const dayIndex = getLocalDayIndex(now);
+  const todayRotationIdx =
+    rotationBlocks.length > 0
+      ? ((dayIndex % rotationBlocks.length) + rotationBlocks.length) % rotationBlocks.length
+      : -1;
+  const todayRotationBlock = todayRotationIdx >= 0 ? rotationBlocks[todayRotationIdx] : null;
+  const nextRotationBlock =
+    rotationBlocks.length > 1
+      ? rotationBlocks[(todayRotationIdx + 1) % rotationBlocks.length]
+      : null;
+
   // Pick active focus unit:
-  // 1. User's explicitly selected unit if still present in scoped catalog and has unseen cards
-  // 2. Otherwise prioritize units with newly added species (so catalog expansions never get missed)
-  // 3. Otherwise prioritize units already in progress
-  // 4. Otherwise first unstarted unit
-  // 5. Fallback: user's selected unit even if up_to_date, or first unit
-  const explicitUnit = prefs.activeUnitKey
-    ? orderedUnits.find((u) => u.key === prefs.activeUnitKey) ?? null
-    : null;
+  // 1. User's explicitly pinned unit (pin::bloque::subcategoria) if still in scope with unseen cards
+  // 2. Otherwise today's block from the daily Bio ↔ Geo rotation, continuing its active subcategory
+  // 3. Fallback: pinned unit even if up_to_date, or first unit in scope
+  const pinnedKey = extractPinnedUnitKey(prefs.activeUnitKey);
+  const pinnedUnit = pinnedKey ? orderedUnits.find((u) => u.key === pinnedKey) ?? null : null;
 
   let activeUnit: LiveStudyUnit | null = null;
-  if (explicitUnit && explicitUnit.unseenCount > 0) {
-    activeUnit = explicitUnit;
-  } else if (unitsWithNewAdditions.length > 0) {
-    activeUnit = unitsWithNewAdditions[0];
-  } else {
+  let activeUnitIsPinned = false;
+
+  if (pinnedUnit && pinnedUnit.unseenCount > 0) {
+    activeUnit = pinnedUnit;
+    activeUnitIsPinned = true;
+  } else if (todayRotationBlock) {
+    const blockUnits = unitsByBlock.get(todayRotationBlock) ?? [];
+    activeUnit = pickFocusUnitForBlock(blockUnits);
+  }
+
+  if (!activeUnit) {
     activeUnit =
-      orderedUnits.find((u) => u.status === 'in_progress') ??
       orderedUnits.find((u) => u.unseenCount > 0) ??
-      explicitUnit ??
+      pinnedUnit ??
       orderedUnits[0] ??
       null;
   }
@@ -367,6 +440,9 @@ export function computeStudyPlanSnapshot(
     units: orderedUnits,
     blocks,
     activeUnit,
+    activeUnitIsPinned,
+    rotationBlocks,
+    nextRotationBlock,
     unitsWithNewAdditions,
     daysSinceLastExam,
   };

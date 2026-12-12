@@ -6,6 +6,7 @@ import {
   Specimen,
   StudyGrade,
 } from '../types/visu';
+import { getOfficialPrimaryName } from './gradingService';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -160,7 +161,13 @@ export function buildStudyQueue(
   }
 
   if (queueFilter === 'new') {
-    const ordered = shuffleNew ? [...pool].sort(() => Math.random() - 0.5) : [...pool];
+    const ordered = shuffleNew
+      ? [...pool].sort(() => Math.random() - 0.5)
+      : [...pool].sort((a, b) =>
+          getOfficialPrimaryName(a).localeCompare(getOfficialPrimaryName(b), 'es', {
+            sensitivity: 'base',
+          })
+        );
     return batchSize === 'all' ? ordered : ordered.slice(0, batchSize);
   }
 
