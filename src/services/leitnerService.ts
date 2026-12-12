@@ -23,6 +23,7 @@ export const LEITNER_BOX_LABELS: Record<LeitnerBox, string> = {
 export const LEITNER_MAX_BOX_BY_MODE = {
   quiz: 2 as LeitnerBox,
   flashcard: 3 as LeitnerBox,
+  writeNameOnlyGeo: 3 as LeitnerBox,
   write: 5 as LeitnerBox,
   exam: 5 as LeitnerBox,
 } as const;

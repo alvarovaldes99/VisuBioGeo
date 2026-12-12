@@ -314,7 +314,16 @@ export function MemoryView({
     [currentSpecimen, revealed, writeScope, writeAnswer]
   );
 
-  const modeMaxBox = LEITNER_MAX_BOX_BY_MODE[studyMode];
+  const isGeoWriteNameOnly = Boolean(
+    currentSpecimen &&
+      studyMode === 'write' &&
+      writeScope === 'nameOnly' &&
+      GEO_BLOCKS.includes(currentSpecimen.bloque)
+  );
+
+  const modeMaxBox: LeitnerBox = isGeoWriteNameOnly
+    ? LEITNER_MAX_BOX_BY_MODE.writeNameOnlyGeo
+    : LEITNER_MAX_BOX_BY_MODE[studyMode];
 
   const handleRate = useCallback(
     (grade: StudyGrade) => {
@@ -1364,7 +1373,9 @@ export function MemoryView({
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {studyMode === 'quiz'
                         ? 'Tope del modo Test: Caja 2. Para subir más, repásalo en Flashcard (hasta Caja 3) o en Escribir / Simulacro (hasta Caja 5).'
-                        : 'Tope de Flashcard: Caja 3. Para consolidarlo en Caja 4 y 5, escríbelo de memoria en Escribir o Simulacro.'}
+                        : isGeoWriteNameOnly
+                          ? 'Tope de Solo nombre en Geología: Caja 3. Cambia a Formulario completo o haz un Simulacro para consolidarlo en Caja 4 y 5.'
+                          : 'Tope de Flashcard: Caja 3. Para consolidarlo en Caja 4 y 5, escríbelo de memoria en Escribir o Simulacro.'}
                     </p>
                   )}
                 </div>
