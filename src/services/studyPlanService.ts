@@ -9,7 +9,12 @@ import {
   StudyPlanPrefs,
 } from '../types/visu';
 import { getOfficialPrimaryName } from './gradingService';
-import { isSpecimenDueOrFailed, isSpecimenFailed, isSpecimenNew } from './leitnerService';
+import {
+  getStudyDayStartDate,
+  isSpecimenDueOrFailed,
+  isSpecimenFailed,
+  isSpecimenNew,
+} from './leitnerService';
 
 export const CURRENT_GUIDE_VERSION = 1;
 const GUIDE_SEEN_STORAGE_KEY = 'visu_biogeo_guide_seen_v1';
@@ -72,7 +77,7 @@ export function extractPinnedUnitKey(rawKey: string | null): string | null {
 }
 
 export function getLocalDateKey(now = Date.now()): string {
-  const d = new Date(now);
+  const d = getStudyDayStartDate(now);
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
@@ -80,14 +85,12 @@ export function getLocalDateKey(now = Date.now()): string {
 }
 
 export function getLocalDayIndex(now = Date.now()): number {
-  const d = new Date(now);
+  const d = getStudyDayStartDate(now);
   return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
 }
 
 export function getStartOfLocalDayMs(now = Date.now()): number {
-  const d = new Date(now);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
+  return getStudyDayStartDate(now).getTime();
 }
 
 export function createDefaultStudyPlanPrefs(): StudyPlanPrefs {

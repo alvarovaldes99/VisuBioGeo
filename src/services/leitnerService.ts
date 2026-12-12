@@ -52,15 +52,27 @@ export function getAdaptivePhaseForBox(box: LeitnerBox | undefined): AdaptivePha
   return 3;
 }
 
+/** Local hour at which a new study day begins (05:00 AM), so late-night sessions past midnight remain in the same day. */
+export const STUDY_DAY_ROLLOVER_HOUR = 5;
+
+export function getStudyDayStartDate(now = Date.now()): Date {
+  const d = new Date(now);
+  if (d.getHours() < STUDY_DAY_ROLLOVER_HOUR) {
+    d.setDate(d.getDate() - 1);
+  }
+  d.setHours(STUDY_DAY_ROLLOVER_HOUR, 0, 0, 0);
+  return d;
+}
+
 /**
- * Returns the local midnight timestamp (00:00:00.000) `daysAhead` calendar days
- * after `now`, so multi-day Leitner intervals become due first thing in the
- * morning instead of waiting for an exact 24-hour clock timestamp.
+ * Returns the 05:00 AM local timestamp `daysAhead` study days after the current
+ * study day, so multi-day Leitner intervals become due at 05:00 without splitting
+ * late-night study sessions across midnight.
  */
 export function computeStartOfFutureLocalDayMs(now: number, daysAhead: number): number {
-  const d = new Date(now);
-  d.setHours(0, 0, 0, 0);
+  const d = getStudyDayStartDate(now);
   d.setDate(d.getDate() + daysAhead);
+  d.setHours(STUDY_DAY_ROLLOVER_HOUR, 0, 0, 0);
   return d.getTime();
 }
 

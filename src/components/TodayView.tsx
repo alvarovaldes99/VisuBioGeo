@@ -73,6 +73,11 @@ export function TodayView({
   const [roadmapFilter, setRoadmapFilter] = useState<RoadmapFilter>('with_new');
   const [roadmapSearch, setRoadmapSearch] = useState('');
   const [expandedBlocks, setExpandedBlocks] = useState<Record<string, boolean>>({});
+  const [pendingExtraBatch, setPendingExtraBatch] = useState<{
+    unit: LiveStudyUnit;
+    startInVisualPreview: boolean;
+    count: number;
+  } | null>(null);
   const roadmapRef = useRef<HTMLDivElement | null>(null);
 
   const noteSources = useMemo(() => getAvailableNoteSources(catalog), [catalog]);
@@ -697,45 +702,92 @@ export function TodayView({
             {activeUnit && activeUnit.unseenCount > 0 ? (
               <>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => launchUnitNewBatch(activeUnit, true, recommendedBatchCount)}
-                    className={`inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
-                      isHeavyReviewLoad
-                        ? 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100'
-                        : 'bg-sky-700 hover:bg-sky-800 text-white'
-                    }`}
-                  >
-                    <BookOpen className="h-4 w-4" />
-                    <span>
-                      {isHeavyReviewLoad
-                        ? `Añadir tanda igualmente (${recommendedBatchCount} nuevas)`
-                        : isDailyNewGoalMet
-                          ? `Estudiar tanda extra (${recommendedBatchCount} nuevas)`
-                          : `Estudiar tanda de ${recommendedBatchCount} nuevas`}
-                    </span>
-                  </button>
+                  {isDailyNewGoalMet ? (
+                    <>
+                      {todayPracticedBatch && todayPracticedBatch.specimens.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={launchTodayBatchPractice}
+                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                          <span>
+                            Volver a practicar la tanda de hoy ({todayPracticedBatch.specimens.length})
+                          </span>
+                        </button>
+                      )}
 
-                  <button
-                    type="button"
-                    onClick={() => launchUnitNewBatch(activeUnit, false, recommendedBatchCount)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    <span>Practicar directo</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPendingExtraBatch({
+                            unit: activeUnit,
+                            startInVisualPreview: true,
+                            count: recommendedBatchCount,
+                          })
+                        }
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        <span>Estudiar tanda extra ({recommendedBatchCount})</span>
+                      </button>
 
-                  {todayPracticedBatch && todayPracticedBatch.specimens.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={launchTodayBatchPractice}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100 dark:hover:bg-emerald-900/45 text-emerald-800 dark:text-emerald-300 px-3.5 py-2.5 text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span>
-                        Volver a practicar la tanda de hoy ({todayPracticedBatch.specimens.length})
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPendingExtraBatch({
+                            unit: activeUnit,
+                            startInVisualPreview: false,
+                            count: recommendedBatchCount,
+                          })
+                        }
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        <span>Practicar directo tanda extra</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => launchUnitNewBatch(activeUnit, true, recommendedBatchCount)}
+                        className={`inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+                          isHeavyReviewLoad
+                            ? 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100'
+                            : 'bg-sky-700 hover:bg-sky-800 text-white'
+                        }`}
+                      >
+                        <BookOpen className="h-4 w-4" />
+                        <span>
+                          {isHeavyReviewLoad
+                            ? `Añadir tanda igualmente (${recommendedBatchCount} nuevas)`
+                            : `Estudiar tanda de ${recommendedBatchCount} nuevas`}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => launchUnitNewBatch(activeUnit, false, recommendedBatchCount)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        <span>Practicar directo</span>
+                      </button>
+
+                      {todayPracticedBatch && todayPracticedBatch.specimens.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={launchTodayBatchPractice}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35 hover:bg-emerald-100 dark:hover:bg-emerald-900/45 text-emerald-800 dark:text-emerald-300 px-3.5 py-2.5 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          <span>
+                            Volver a practicar la tanda de hoy ({todayPracticedBatch.specimens.length})
+                          </span>
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -1147,6 +1199,71 @@ export function TodayView({
           </div>
         )}
       </section>
+
+      {pendingExtraBatch && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="extra-batch-confirm-title"
+          onClick={() => setPendingExtraBatch(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <h3
+                  id="extra-batch-confirm-title"
+                  className="text-base font-semibold text-slate-900 dark:text-white"
+                >
+                  ¿Seguro que quieres practicar una tanda extra?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingExtraBatch(null)}
+                className="rounded-lg p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Ya has completado tu meta diaria ({snapshot.newIntroducedToday} /{' '}
+              {studyPlan.dailyNewGoal} nuevas hoy). Añadir {pendingExtraBatch.count} especies nuevas
+              de <strong className="text-slate-800 dark:text-slate-200">{pendingExtraBatch.unit.subcategoria}</strong>{' '}
+              sumará más repasos para mañana.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setPendingExtraBatch(null)}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = pendingExtraBatch;
+                  setPendingExtraBatch(null);
+                  launchUnitNewBatch(next.unit, next.startInVisualPreview, next.count);
+                }}
+                className="rounded-lg bg-sky-700 hover:bg-sky-800 px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer"
+              >
+                {pendingExtraBatch.startInVisualPreview
+                  ? 'Sí, estudiar tanda extra'
+                  : 'Sí, practicar directo'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
